@@ -23,6 +23,8 @@ The system is intended to provide a reliable consolidated view of a person's fin
 | [`docs/domain-model.md`](docs/domain-model.md) | Domain entities, responsibilities, relationships and accounting workflows |
 | [`docs/database-design.md`](docs/database-design.md) | PostgreSQL relational design, ledger model, constraints, indexes and integrity |
 | [`docs/architecture-decisions.md`](docs/architecture-decisions.md) | Architectural decisions, trade-offs, unresolved decisions and implementation guardrails |
+| [`AGENTS.md`](AGENTS.md) | Canonical engineering agent instructions |
+| [`docs/development-progress.md`](docs/development-progress.md) | Current checkpoint, verification, blockers and next task |
 
 Read the documents together. The requirements define what the system must do; the domain model defines the meaning and relationships of financial concepts; the database design defines how those concepts are persisted and protected; the architecture decisions explain why the design is structured this way.
 
@@ -69,7 +71,7 @@ Do not begin implementing UI features, AI features, statement parsing, business 
 
 The React and Spring Boot foundation can be established separately. No business feature implementation should be inferred from the existence of the technology stack.
 
-## 6. Mandatory implementation rule for Antigravity
+## 6. Mandatory implementation rule for engineering agents
 
 > **Do not invent, simplify, merge, or reinterpret financial concepts to make implementation easier. Financial correctness takes priority over convenience, shortcuts, UI simplicity, or speed.**
 >
@@ -87,7 +89,7 @@ The React and Spring Boot foundation can be established separately. No business 
 
 ## 7. Instructions for engineering agents
 
-When using Antigravity or another coding agent:
+When using Codex or another coding agent, follow [AGENTS.md](AGENTS.md) and resume from [docs/development-progress.md](docs/development-progress.md):
 
 - Treat these documents as the governing specification.
 - Review for contradictions, missing cases and implementation risks.
