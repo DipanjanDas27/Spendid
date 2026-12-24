@@ -1,0 +1,27 @@
+# Root .gitignore for Spendid Monorepo
+
+# Backend
+backend/target/
+backend/.mvn/wrapper/maven-wrapper.jar
+backend/.idea/
+backend/*.iml
+backend/.project
+backend/.settings
+backend/.classpath
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.env.local
+frontend/.env.*.local
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+*.swp
+*~
+
+# Local Environment & Secrets
+.env
+infra/data/
