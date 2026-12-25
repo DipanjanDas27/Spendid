@@ -11,7 +11,7 @@
 
 ### ADR-001: Use a Modular Monolith
 
-**Status:** Proposed baseline
+**Status:** Accepted under delegated authority, 2026-12-25
 
 **Decision:** Build one Spring Boot application organized into domain modules.
 
@@ -27,7 +27,7 @@
 
 ### ADR-002: Use PostgreSQL as the Primary Relational Database
 
-**Status:** Proposed baseline
+**Status:** Accepted under delegated authority, 2026-12-25
 
 **Decision:** Use one PostgreSQL database for the initial application.
 
@@ -42,7 +42,7 @@
 
 ### ADR-003: Use a Double-Entry Ledger
 
-**Status:** Proposed baseline; detailed posting rules require approval
+**Status:** Accepted under delegated authority, 2026-12-25
 
 **Decision:** Represent posted financial effects using journal entries and journal lines that balance.
 
@@ -88,7 +88,7 @@
 
 ### ADR-006: Derive Balances from Ledger Activity
 
-**Status:** Proposed baseline
+**Status:** Accepted under delegated authority, 2026-12-25
 
 **Decision:** Account balances derive from opening-balance postings and subsequent posted journal lines.
 
@@ -124,7 +124,7 @@
 
 ### ADR-009: Use a Monorepo with Independently Organized Applications
 
-**Status:** Proposed baseline
+**Status:** Accepted under delegated authority, 2026-12-25
 
 **Decision:** Keep frontend, backend, infrastructure, and documentation in one repository.
 
@@ -154,59 +154,65 @@ spendid/
 
 ---
 
-## 2. Decisions Requiring Product-Owner Confirmation
+### ADR-011 and ADR-012 (approved 2026-12-25)
 
-> Source: `docs/architecture-decisions.md §2`
+Release one posts INR only and rejects excess precision before rounding. JPA/Hibernate validates the schema and Flyway exclusively manages migrations.
 
-**Do not implement the affected area until the relevant questions below are answered and the decision is recorded.**
+### ADR-013 (approved 2026-12-25)
 
-### 2.1 Currency and Precision
-- Is the first release INR-only, or must multi-currency work from day one?
-- If multi-currency is supported, how are exchange rates sourced and stored?
-- What precision and rounding rules apply to each currency?
-- How are rounding remainders assigned in shared-event splits?
+Support multiple isolated owners on one deployment from day one. Apply authenticated owner scoping and same-owner foreign keys even during personal use.
 
-### 2.2 Transaction Lifecycle and Reconciliation
-- Are pending transactions in the first release?
-- Is bank statement reconciliation in the first release?
-- Can a posted transaction be edited through a reversal-and-replacement workflow only?
-- How are refunds, chargebacks, and partial reversals represented?
+### ADR-014 (approved 2026-12-25)
 
-### 2.3 Shared Events
-- Are event participants allowed to be other Spendid users?
-- Are equal splits, custom amounts, and percentages all required initially?
-- Can an expense have multiple payers?
-- Can one canonical transaction be allocated across multiple events?
-- Can one settlement pay multiple outstanding participant obligations?
-- How are overpayments and refunds handled?
+Use General Income and General Expense per owner for ordinary postings. Categories are independent classification records.
 
-### 2.4 Lending and Borrowing
-- Which interest methods are required: simple interest, compound interest, flat interest, or manually entered interest?
-- Are repayment schedules required in the first release?
-- Can one repayment settle multiple loans?
-- Are fees/penalties separate from principal and interest?
-- How are loan write-offs and forgiven balances represented?
+### ADR-015 (approved 2026-12-25)
 
-### 2.5 Virtual Funds
-- Are virtual funds allocated at user level or tied to specific financial accounts?
-- Can a fund have a negative balance? (Recommended default: no.)
-- Can allocations be funded from any asset account or only selected accounts?
-- How are releases and reallocations audited?
+Accept zero or positive INR openings only. Zero creates no journal. For a positive opening, debit the account asset and credit Opening Balance Equity once. Derive balances solely from posted lines. Exclude openings from income, expenses and cash flow. Correct posted openings by audited reversal and replacement where needed.
 
-### 2.6 Imports
-- Which banks and statement formats are first priority?
-- Are identical file hashes blocked, warned, or allowed as a new processing attempt?
-- What fields define a strong duplicate candidate?
-- Can a user confirm a record after editing normalized fields?
-- How are statement rows matched to manually entered transactions?
+## 2. First-release decisions
 
-### 2.7 Identity and Security
-- Local email/password authentication or external identity provider?
-- Is the initial product strictly single-user per installation, or multi-user from day one?
-- Are shared events visible only to the owner, or will participants eventually have accounts and access?
-- Is PostgreSQL Row-Level Security required, or will ownership be enforced through application authorization and composite foreign keys initially?
+Accepted under delegated authority on 2026-12-25. Deferrals preserve future scope. Implementation follows the phased roadmap.
 
----
+### ADR-016: Accounts and dates
+
+Track bank accounts and physical cash separately. Allow multiple accounts of each type. Warn on negative running balances after opening so incomplete history does not block recording real payments. Flag them for reconciliation. Defer dedicated overdraft products. Use an owner-selected time zone defaulting to Asia/Kolkata, a local effective date for reports and a separate UTC audit instant. Allow backdating from the account opening date through today. Keep future plans outside posted balances.
+
+### ADR-017: Categories and precision
+
+Support nested categories and exact amount splits on income and expense lines. Allow uncategorized amounts and include them in reports. Splits must sum to the classified amount. Archive used categories. Validate decimal strings and BigDecimal before conversion. Use a PostgreSQL domain over unconstrained NUMERIC with explicit finite range, at most 15 integer digits and at most two fractional digits. Reject excess precision, including trailing fractional digits beyond two. Defer automatic calculations requiring other rounding rules.
+
+### ADR-018: Posting and corrections
+
+Post confirmed manual transactions immediately. Keep imports in review and defer pending bank authorizations. Require one balanced journal per posted transaction. Reverse an error once in full on its original effective date, preserving the current audit timestamp. Link any replacement atomically. This restates historical totals. Record real full or partial merchant refunds as linked movements on receipt, reducing the original expense categories up to their remaining amounts. Defer disputed chargebacks.
+
+### ADR-019: Retries and integrity
+
+Use owner UUIDs and same-owner composite references. Retain operation keys with the financial history, scoped by owner and operation. Return the original result for identical retries and HTTP 409 for changed input. Serialize competing updates to affected records and check balancing at commit in PostgreSQL as well as in the service.
+
+### ADR-020: Identity and access
+
+Start with invitation-only access using Google OpenID Connect (identity keyed by issuer and subject, initial owner invited through a private provisioning process) and Spring Security server sessions. Use a stable internal owner UUID independent of the login provider. This requires a Google account initially. Review open signup before launch. Start with server-side authorization and database ownership constraints. Defer row-level security until connection-pool isolation is designed and tested.
+
+### ADR-021: Events
+
+Owner-only visibility with named participants who need no login. Support equal, custom amount and percentage splits. Allocate leftover paise by largest fractional remainder, breaking ties by stable participant order. One payer and one event per payment. Use owner-level event receivable and payable accounts with participant details in the event module. Track third-party payments in the event, posting only the owner's expense and payable when applicable. No owner ledger entry for third-party-only activity. Track paid contributions and partial settlements against existing obligations. Allow explicit settlement allocations across obligations for the same pair and event. Reject overpayments. Defer advance pools, multiple payers per payment, event refunds and cross-event splits.
+
+### ADR-022: Loans
+
+Link each loan to its originating transaction. Record manually entered interest separately when paid or received. Support optional scheduled installments, due dates and partial payments. Apply each payment to one loan with explicit principal and interest amounts. Defer automated interest, fees, penalties, forgiveness and write-offs.
+
+### ADR-023: Funds and budgets
+
+Pool posted bank and cash balances per owner. Block new allocations above available money and negative fund balances. Keep real expenses recordable even if they cause a shortfall. Show the shortfall and require manual release or reallocation. Audit releases and paired reallocations. Use monthly category budgets with alerts at 80% and 100%, no rollover and no spending block.
+
+### ADR-024: Imports and reconciliation
+
+Start with bank-neutral configurable CSV and XLSX mapping and manual statement reconciliation. Defer PDF and bank-specific parsers. Reopen identical batches for the same owner and account. Preserve raw rows and audit normalized edits. Use source IDs where available plus account, amount, direction, date and reference evidence. Review overlapping imports, manual matches and paired transfer sides. Link existing movements without reposting. Show unresolved differences.
+
+### ADR-025: Reports
+
+Show posted balances, external flows, net income and expenses, transfers, outstanding obligations and virtual allocations separately. Provide chronological and category views with daily, calendar month and year comparisons. Show gross event payments separately from the owner's expense share. Keep opening entries out of period flows.
 
 ## 3. Implementation Guardrails (Absolute Prohibitions)
 

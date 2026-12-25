@@ -24,6 +24,8 @@ Derived from `README.md §4` and `docs/requirements.md §3`. Every one of these 
 
 ---
 
+Release one supports INR only. Reject excess precision including fractional paise before posting. Never silently round incoming amounts (ADR-011).
+
 ## 2. Transaction Type Classification
 
 > Source: `docs/requirements.md §4.2`
@@ -54,13 +56,13 @@ Derived from `README.md §4` and `docs/requirements.md §3`. Every one of these 
 > Source: `docs/requirements.md §4.1`
 
 - Support multiple financial accounts: bank, cash, and extensible other-account types.
-- Record opening balances; opening balances must feed into the accounting model (opening-balance journal entry against opening-balance equity account).
+- Accept zero or positive INR openings only. Zero creates no journal. For a positive opening, debit the account asset and credit Opening Balance Equity once. Derive balances solely from posted lines. Exclude openings from income, expenses and cash flow. Correct posted openings by audited reversal and replacement where needed.
 - Record income, expenses, and categorize transactions.
 - Associate optional payees and descriptions.
 - Support transaction dates, notes, and supporting attachments.
 - Provide account-wise balances and consolidated views.
 - Support active/inactive account status.
-- **Account balances must be derived from opening balances and posted ledger activity.** Users and application services must not independently alter a current balance without corresponding financial records.
+- **Account balances include the opening posting exactly once.** Users and application services must not independently alter a current balance without corresponding financial records.
 
 ---
 
@@ -98,7 +100,7 @@ Derived from `README.md §4` and `docs/requirements.md §3`. Every one of these 
 - Do not create a second personal expense for the user's share if the original transaction already records the full payment.
 
 ### Precise chart-of-accounts representation for participant receivables
-- Must be designed consistently before implementation.
+- Use owner-level event receivable and payable accounts with participant details in the event module.
 - Event allocation records retain the participant-level breakdown.
 
 ---
@@ -190,7 +192,7 @@ Derived from `README.md §4` and `docs/requirements.md §3`. Every one of these 
 - Allocation, release, and reallocation must **not** create income or expense or change actual cash/bank balances.
 - Reallocation between funds: create paired source/destination movements under the same `operation_id`, committed atomically.
 - Fund balances are **derived** from `fund_allocation_movements` history — never stored as an independent mutable number.
-- The decision whether allocations are user-level or tied to specific financial accounts must be resolved before implementation (see `docs/architecture-decisions.md §2.5`).
+- Pool bank and cash per owner and flag shortfalls after spending (ADR-023).
 
 ---
 
@@ -236,6 +238,8 @@ Derived from `README.md §4` and `docs/requirements.md §3`. Every one of these 
 - Consolidated financial overview.
 
 ### Classification rules for all reports
+Under ADR-014, reconcile category totals to the relevant posted income or expense amounts. Count each amount once and exclude its bank or cash counterpart.
+
 Reports must use correct accounting classifications and derive from **posted ledger activity**:
 - **Internal transfers do not inflate income or expenses.**
 - **Loan principal movements do not appear as income or expense.**

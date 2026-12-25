@@ -6,17 +6,24 @@
 
 ## 1. Product objective
 
+Spendid will initially serve one person and is intended for public launch. From the first release, multiple users can maintain independent private financial records on one deployment. Usability reviews should cover first-time setup, everyday entry and understanding balances without accounting expertise.
+
 Spendid is a personal financial management system that provides a consolidated view of a person's financial life while maintaining logically separate financial domains.
 
 It must support personal income and expense tracking, multiple accounts, internal transfers, cash withdrawals, shared-event expenses, lending and borrowing, virtual fund allocations, reporting, and manual or imported financial records.
 
 The system records and organizes financial information. It does not directly connect to banks, initiate payments, or execute financial transactions.
 
+Release one supports INR only. Reject excess precision on posted amounts, including fractional paise, without rounding.
+
+The [first-release decisions](architecture-decisions.md#2-first-release-decisions) specify account dates, split categories, exact-paise handling, reversals, idempotency, invite-only Google sign-in, event splits, manual interest, budget alerts, imports and reporting. These are requirements for the owning phases. Public registration, pending bank authorizations, disputed chargebacks, automatic interest, pooled event advances, PDF and bank-specific parsing are future scope.
+
 ## 2. Technology and architectural context
 
 - React + TypeScript frontend.
 - Java + Spring Boot backend.
 - PostgreSQL database.
+- JPA/Hibernate with schema validation and Flyway as the sole migration tool.
 - Docker Compose for local PostgreSQL development.
 - REST/JSON API.
 - Modular monolith backend.
@@ -57,7 +64,8 @@ Cash inflow/outflow alone does not determine income/expense classification. Tran
 The system shall:
 - Support multiple financial accounts.
 - Initially support bank accounts, cash accounts and an extensible other-account type.
-- Record opening balances.
+- Accept zero or positive INR openings only. Zero creates no journal. For a positive opening, debit the account asset and credit Opening Balance Equity once. Derive balances solely from posted lines. Exclude openings from income, expenses and cash flow. Correct posted openings by audited reversal and replacement where needed.
+- Use General Income and General Expense for ordinary postings. Users can create categories independently of the ledger chart. Category totals must reconcile to posted amounts (ADR-014).
 - Record income and expenses.
 - Categorize transactions.
 - Associate optional payees and descriptions.
@@ -65,7 +73,7 @@ The system shall:
 - Provide account-wise balances and consolidated views.
 - Support active/inactive account status.
 
-Account balances must be derived from opening balances and posted ledger activity. Users and application services must not independently alter a current balance without corresponding financial records.
+Account balances include the opening posting exactly once. Users and application services must not independently alter a current balance without corresponding financial records.
 
 ### 4.2 Transaction types and classification
 
@@ -88,7 +96,7 @@ The system must distinguish at least the following:
 | Virtual fund allocation | No cash movement | Neither |
 | Virtual fund release | No cash movement | Neither |
 
-The exact posting accounts and journal-line rules are defined in the database design.
+See the [posting matrix](phase-2-ledger-review.md) and the database design for posting and line constraints.
 
 ### 4.3 Shared events — Option A
 
@@ -177,7 +185,7 @@ Example: if a user has ₹50,000 in a bank account and allocates ₹10,000 to an
 
 Allocation, release and reallocation must not create income or expense or change actual cash/bank balances.
 
-The initial design must decide whether allocations are user-level or account-specific before implementation. See the unresolved decisions in `architecture-decisions.md`.
+Pool posted bank and cash per owner. Prevent negative allocations and over-allocation. Report shortfalls after actual spending. Monthly category budgets warn at 80% and 100% without blocking payments or carrying limits forward.
 
 ### 4.6 Statement import and duplicate prevention
 

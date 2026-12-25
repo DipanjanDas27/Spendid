@@ -1,16 +1,16 @@
-# Spendid — Architecture Decisions and Open Questions
+# Spendid — Architecture Decisions and Release Scope
 
 **Document version:** 1.0  
-**Status:** Initial decision register  
+**Status:** First-release decisions accepted<br>
 **Parent:** [`../README.md`](../README.md)
 
-This document records architectural decisions, trade-offs and questions that must be resolved before implementation. Proposed decisions are not silently treated as approved product requirements.
+The owner delegated the remaining first-release decisions on 2026-12-25. Deferred features remain on the roadmap.
 
 ## 1. Architecture decision records
 
 ### ADR-001: Use a modular monolith
 
-**Status:** Proposed baseline
+**Status:** Accepted under delegated authority, 2026-12-25
 
 **Decision:** Build one Spring Boot application organized into domain modules.
 
@@ -24,7 +24,7 @@ This document records architectural decisions, trade-offs and questions that mus
 
 ### ADR-002: Use PostgreSQL as the primary relational database
 
-**Status:** Proposed baseline
+**Status:** Accepted under delegated authority, 2026-12-25
 
 **Decision:** Use one PostgreSQL database for the initial application.
 
@@ -37,7 +37,7 @@ This document records architectural decisions, trade-offs and questions that mus
 
 ### ADR-003: Use a double-entry ledger
 
-**Status:** Proposed baseline; detailed posting rules require approval
+**Status:** Accepted under delegated authority, 2026-12-25
 
 **Decision:** Represent posted financial effects using journal entries and journal lines that balance.
 
@@ -77,7 +77,7 @@ This document records architectural decisions, trade-offs and questions that mus
 
 ### ADR-006: Derive balances from ledger activity
 
-**Status:** Proposed baseline
+**Status:** Accepted under delegated authority, 2026-12-25
 
 **Decision:** Account balances derive from opening-balance postings and subsequent posted journal lines.
 
@@ -107,7 +107,7 @@ This document records architectural decisions, trade-offs and questions that mus
 
 ### ADR-009: Use a monorepo with independently organized applications
 
-**Status:** Proposed baseline
+**Status:** Accepted under delegated authority, 2026-12-25
 
 **Decision:** Keep frontend, backend, infrastructure and documentation in one repository.
 
@@ -134,55 +134,71 @@ spendid/
 
 **Trade-off:** AI-assisted classification and insight generation will be integrated later through controlled APIs and must never bypass accounting validation.
 
-## 2. Decisions requiring product-owner confirmation
+### ADR-011: INR postings
 
-The following questions must be answered before finalizing the relevant schema or business logic.
+**Approved 2026-12-25.** Release one supports INR only. Reject posted amounts with fractional paise or excess precision before rounding or storage. This avoids exchange-rate handling. Physical storage, calculation rounding and split remainders require separate review.
 
-### 2.1 Currency and precision
-- Is the first release INR-only, or must multi-currency work from day one?
-- If multi-currency is supported, how are exchange rates sourced and stored?
-- What precision and rounding rules apply to each currency?
-- How are rounding remainders assigned in shared-event splits?
+### ADR-012: Persistence and migrations
 
-### 2.2 Transaction lifecycle and reconciliation
-- Are pending transactions in the first release?
-- Is bank statement reconciliation in the first release?
-- Can a posted transaction be edited through a reversal-and-replacement workflow only?
-- How are refunds, chargebacks and partial reversals represented?
+**Approved 2026-12-25.** Retain JPA/Hibernate for persistence with schema validation only. Flyway exclusively manages migrations. Schema changes require reviewed scripts. This decision does not approve any individual migration.
 
-### 2.3 Shared events
-- Are event participants allowed to be other Spendid users?
-- Are equal splits, custom amounts and percentages all required initially?
-- Can an expense have multiple payers?
-- Can one canonical transaction be allocated across multiple events?
-- Can one settlement pay multiple outstanding participant obligations?
-- How are overpayments and refunds handled?
+### ADR-013: Multiple private financial ledgers per deployment
 
-### 2.4 Lending and borrowing
-- Which interest methods are required: simple interest, compound interest, flat interest or manually entered interest?
-- Are repayment schedules required in the first release?
-- Can one repayment settle multiple loans?
-- Are fees/penalties separate from principal and interest?
-- How are loan write-offs and forgiven balances represented?
+**Approved 2026-12-25.** One deployment and one PostgreSQL database support multiple users from the first release. Each user owns a private ledger. Initial personal use follows the same authorization rules as future public use. Resolve the owner from the authenticated principal, scope queries and commands to that owner and enforce same-owner relationships with composite foreign keys.
 
-### 2.5 Virtual funds
-- Are virtual funds allocated at user level or tied to specific financial accounts?
-- Can a fund have a negative balance? Recommended default: no.
-- Can allocations be funded from any asset account or only selected accounts?
-- How are releases and reallocations audited?
+This adds ownership checks to every module and avoids a later conversion of single-user records. Event participation alone grants no access to private records. Login method, public registration, participant permissions and additional PostgreSQL row-level security remain separate decisions.
 
-### 2.6 Imports
-- Which banks and statement formats are first priority?
-- Are identical file hashes blocked, warned or allowed as a new processing attempt?
-- What fields define a strong duplicate candidate?
-- Can a user confirm a record after editing normalized fields?
-- How are statement rows matched to manually entered transactions?
+### ADR-014: General income and expense accounts with separate categories
 
-### 2.7 Identity and security
-- Local email/password authentication or external identity provider?
-- Is the initial product strictly single-user per installation, or multi-user from day one?
-- Are shared events visible only to the owner, or will participants eventually have accounts and access?
-- Is PostgreSQL Row-Level Security required, or will ownership be enforced through application authorization and composite foreign keys initially?
+**Approved 2026-12-25 (Option B).** Each owner uses General Income and General Expense for ordinary postings. Creating a category leaves the chart unchanged. Dedicated asset and liability accounts retain their distinct roles. Category reports group the relevant posted income or expense amounts by owner-scoped category and reconcile to ledger totals. This simplifies category management but requires reporting to join classification data.
+
+### ADR-015: Ledger-only opening balances
+
+**Approved 2026-12-25 (Option A).** Accept zero or positive INR openings only. Zero creates no journal. For a positive opening, debit the account asset and credit Opening Balance Equity once. Derive balances solely from posted lines. Exclude openings from income, expenses and cash flow. Correct posted openings by audited reversal and replacement where needed. Keep the equity account internal. The opening limit does not determine how subsequent overdrafts are handled.
+
+## 2. First-release decisions
+
+Accepted under delegated authority on 2026-12-25. Deferrals preserve future scope. Implementation follows the phased roadmap.
+
+### ADR-016: Accounts and dates
+
+Track bank accounts and physical cash separately. Allow multiple accounts of each type. Warn on negative running balances after opening so incomplete history does not block recording real payments. Flag them for reconciliation. Defer dedicated overdraft products. Use an owner-selected time zone defaulting to Asia/Kolkata, a local effective date for reports and a separate UTC audit instant. Allow backdating from the account opening date through today. Keep future plans outside posted balances.
+
+### ADR-017: Categories and precision
+
+Support nested categories and exact amount splits on income and expense lines. Allow uncategorized amounts and include them in reports. Splits must sum to the classified amount. Archive used categories. Validate decimal strings and BigDecimal before conversion. Use a PostgreSQL domain over unconstrained NUMERIC with explicit finite range, at most 15 integer digits and at most two fractional digits. Reject excess precision, including trailing fractional digits beyond two. Defer automatic calculations requiring other rounding rules.
+
+### ADR-018: Posting and corrections
+
+Post confirmed manual transactions immediately. Keep imports in review and defer pending bank authorizations. Require one balanced journal per posted transaction. Reverse an error once in full on its original effective date, preserving the current audit timestamp. Link any replacement atomically. This restates historical totals. Record real full or partial merchant refunds as linked movements on receipt, reducing the original expense categories up to their remaining amounts. Defer disputed chargebacks.
+
+### ADR-019: Retries and integrity
+
+Use owner UUIDs and same-owner composite references. Retain operation keys with the financial history, scoped by owner and operation. Return the original result for identical retries and HTTP 409 for changed input. Serialize competing updates to affected records and check balancing at commit in PostgreSQL as well as in the service.
+
+### ADR-020: Identity and access
+
+Start with invitation-only access using Google OpenID Connect (identity keyed by issuer and subject, initial owner invited through a private provisioning process) and Spring Security server sessions. Use a stable internal owner UUID independent of the login provider. This requires a Google account initially. Review open signup before launch. Start with server-side authorization and database ownership constraints. Defer row-level security until connection-pool isolation is designed and tested.
+
+### ADR-021: Events
+
+Owner-only visibility with named participants who need no login. Support equal, custom amount and percentage splits. Allocate leftover paise by largest fractional remainder, breaking ties by stable participant order. One payer and one event per payment. Use owner-level event receivable and payable accounts with participant details in the event module. Track third-party payments in the event, posting only the owner's expense and payable when applicable. No owner ledger entry for third-party-only activity. Track paid contributions and partial settlements against existing obligations. Allow explicit settlement allocations across obligations for the same pair and event. Reject overpayments. Defer advance pools, multiple payers per payment, event refunds and cross-event splits.
+
+### ADR-022: Loans
+
+Link each loan to its originating transaction. Record manually entered interest separately when paid or received. Support optional scheduled installments, due dates and partial payments. Apply each payment to one loan with explicit principal and interest amounts. Defer automated interest, fees, penalties, forgiveness and write-offs.
+
+### ADR-023: Funds and budgets
+
+Pool posted bank and cash balances per owner. Block new allocations above available money and negative fund balances. Keep real expenses recordable even if they cause a shortfall. Show the shortfall and require manual release or reallocation. Audit releases and paired reallocations. Use monthly category budgets with alerts at 80% and 100%, no rollover and no spending block.
+
+### ADR-024: Imports and reconciliation
+
+Start with bank-neutral configurable CSV and XLSX mapping and manual statement reconciliation. Defer PDF and bank-specific parsers. Reopen identical batches for the same owner and account. Preserve raw rows and audit normalized edits. Use source IDs where available plus account, amount, direction, date and reference evidence. Review overlapping imports, manual matches and paired transfer sides. Link existing movements without reposting. Show unresolved differences.
+
+### ADR-025: Reports
+
+Show posted balances, external flows, net income and expenses, transfers, outstanding obligations and virtual allocations separately. Provide chronological and category views with daily, calendar month and year comparisons. Show gross event payments separately from the owner's expense share. Keep opening entries out of period flows.
 
 ## 3. Implementation guardrails
 

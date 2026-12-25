@@ -2,10 +2,14 @@ spring:
   application:
     name: spendid-backend
 
+  security:
+    user:
+      password: ${SPENDID_DEV_PASSWORD:${random.uuid}}
+
   datasource:
-    url: jdbc:postgresql://localhost:5432/spendid
-    username: spendid
-    password: spendid_dev_password
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB}
+    username: ${POSTGRES_USER}
+    password: ${POSTGRES_PASSWORD}
     driver-class-name: org.postgresql.Driver
 
   jpa:
@@ -22,10 +26,17 @@ spring:
     locations: classpath:db/migration
 
 server:
-  port: 8080
+  port: ${SERVER_PORT:8080}
 
 management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health
+
+---
+spring:
+  config:
+    activate:
+      on-profile: "!test"
+    import: optional:file:../.env[.properties],optional:file:./.env[.properties]

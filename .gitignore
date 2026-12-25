@@ -25,3 +25,6 @@ Thumbs.db
 # Local Environment & Secrets
 .env
 infra/data/
+
+.env.*
+!.env.example

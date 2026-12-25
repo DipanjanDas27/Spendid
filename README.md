@@ -1,7 +1,7 @@
 # Spendid — Engineering Specification
 
 **Specification version:** 1.0  
-**Status:** Initial domain and database baseline for engineering review  
+**Status:** First-release decisions accepted, core database migrations implemented<br>
 **Product:** Personal Financial Management System  
 **Implementation stack:** React + TypeScript, Java + Spring Boot, PostgreSQL  
 **Architecture:** Modular monolith  
@@ -22,7 +22,7 @@ The system is intended to provide a reliable consolidated view of a person's fin
 | [`docs/requirements.md`](docs/requirements.md) | Product scope, functional requirements, financial rules and acceptance criteria |
 | [`docs/domain-model.md`](docs/domain-model.md) | Domain entities, responsibilities, relationships and accounting workflows |
 | [`docs/database-design.md`](docs/database-design.md) | PostgreSQL relational design, ledger model, constraints, indexes and integrity |
-| [`docs/architecture-decisions.md`](docs/architecture-decisions.md) | Architectural decisions, trade-offs, unresolved decisions and implementation guardrails |
+| [`docs/architecture-decisions.md`](docs/architecture-decisions.md) | Accepted decisions, trade-offs, deferred scope and guardrails |
 | [`AGENTS.md`](AGENTS.md) | Canonical engineering agent instructions |
 | [`docs/development-progress.md`](docs/development-progress.md) | Current checkpoint, verification, blockers and next task |
 
@@ -56,20 +56,11 @@ The application tracks financial information. It does not directly connect to ba
 11. **Financial operations must be atomic.** Multi-record operations must commit fully or roll back fully.
 12. **Security and ownership are mandatory.** Every user-owned record and relationship must be protected against cross-user access and references.
 
-## 5. Scope boundary for the initial engineering work
+## 5. Implementation scope
 
-The immediate work is limited to:
-- Requirements clarification.
-- Domain modelling.
-- Accounting model design.
-- PostgreSQL schema design.
-- Database constraints and indexes.
-- Architecture decision records.
-- A reviewable implementation plan.
+Follow the [delivery roadmap](docs/development-progress.md). [ADR-011 through ADR-025](docs/architecture-decisions.md#adr-011-inr-postings) define the first release. PostgreSQL enforces the [ledger rules](docs/phase-2-ledger-review.md) through [versioned migrations](backend/src/main/resources/db/migration). Product authentication, account provisioning and the posting API follow in subsequent phases.
 
-Do not begin implementing UI features, AI features, statement parsing, business workflows or the full application until the domain and database design have been reviewed and approved.
-
-The React and Spring Boot foundation can be established separately. No business feature implementation should be inferred from the existence of the technology stack.
+Starting Spring Boot applies pending Flyway migrations to the configured database. Check the target before startup. Use the isolated test suite for migration verification.
 
 ## 6. Mandatory implementation rule for engineering agents
 
@@ -98,3 +89,59 @@ When using Codex or another coding agent, follow [AGENTS.md](AGENTS.md) and resu
 - Do not generate business code before the domain and database design are approved.
 - Keep the four documents synchronized when an approved decision changes.
 - Record material architectural changes in `docs/architecture-decisions.md`.
+
+## 8. Local development
+
+Use JDK 25, Node 24 with npm, and Docker Compose with PostgreSQL 18. Run from the repository root.
+For a fresh checkout, create the ignored local configuration once.
+
+```sh
+(umask 077 && cp -n .env.example .env)
+```
+
+Set POSTGRES_PASSWORD in .env to a unique random hexadecimal value before starting.
+Use plain unquoted KEY=value lines shared by Compose and Spring. Shell environment
+variables override file values. PostgreSQL initializes credentials on first startup
+only. For an existing volume, use its matching credentials or rotate the database
+role password separately. Keep the volume when stopping services.
+
+```sh
+docker compose --env-file .env -f infra/docker-compose.yml up -d --wait
+(cd backend && ./mvnw clean verify)
+(cd frontend && npm ci && npm run build && npm run lint)
+```
+
+Run each server in its own terminal.
+
+```sh
+(cd backend && ./mvnw spring-boot:run)
+(cd frontend && npm run dev -- --strictPort)
+```
+
+With default ports, check both paths for an UP response.
+
+```sh
+curl -fsS http://localhost:8080/actuator/health
+curl -fsS http://localhost:5173/actuator/health
+```
+
+Vite reads SERVER_PORT for the development health proxy. Keep secrets out of
+VITE_ variables. Spring uses a random password for the scaffold user on each
+startup unless SPENDID_DEV_PASSWORD is set. Product authentication follows in Phase 3.
+Stop each server with Ctrl+C and stop the database with
+`docker compose --env-file .env -f infra/docker-compose.yml stop`.
+
+## 9. Backend modules and tests
+
+Each domain owns its package under `com.spendid`. Expose cross-module service
+interfaces and their data contracts in the owning module's `api` subpackage.
+Keep repositories, entities and implementations internal. Reporting uses
+explicit query contracts. ArchUnit checks compiled dependencies and cycles.
+Review SQL separately for access across module boundaries.
+
+Run `./mvnw clean verify` in `backend/` with Docker available. The integration
+suite activates the test profile, skips local dotenv imports and starts a
+disposable PostgreSQL 18 container on a random port. It needs neither the
+Compose database nor a local .env. Use `@ActiveProfiles("test")` and
+`@Import(PostgresTestConfiguration.class)` for new Spring integration tests.
+Run `./mvnw -Dtest=ModuleBoundaryTests test` for architecture checks alone.

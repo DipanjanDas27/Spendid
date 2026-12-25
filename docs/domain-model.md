@@ -15,9 +15,13 @@ Core principles:
 4. The accounting ledger is the authoritative record of posted financial effects.
 5. Reports derive from posted ledger activity and domain-specific relationships, not from loosely interpreted labels.
 
+Release one posts INR in whole paise only. Reject excess precision before posting (ADR-011).
+
 ## 2. Bounded contexts / domain modules
 
 ### 2.1 Identity and ownership
+
+Each user owns a private set of financial records in the shared deployment (ADR-013). An event participant or loan counterparty does not gain access to the owner's ledger by appearing in those records.
 
 **Responsibility:** User identity, ownership boundaries and authorization context.
 
@@ -33,9 +37,11 @@ Every user-owned aggregate must be scoped to an owner. External participants in 
 Core entity:
 - `FinancialAccount`
 
-A financial account maps to an asset ledger account. Its displayed balance is derived from opening balance and posted ledger lines. The account is not an independently mutable balance number.
+A financial account maps to an asset ledger account. Accept zero or positive INR openings only. Zero creates no journal. For a positive opening, debit the account asset and credit Opening Balance Equity once. Derive balances solely from posted lines. Exclude openings from income, expenses and cash flow. Correct posted openings by audited reversal and replacement where needed.
 
 ### 2.3 Transactions and ledger
+
+Under ADR-014, a category classifies ordinary income or expense independently of the general ledger account. A category has no balance of its own.
 
 **Responsibility:** Record canonical financial movements and their accounting effects.
 
@@ -156,11 +162,11 @@ erDiagram
     USER ||--o{ FINANCIAL_TRANSACTION : owns
 
     FINANCIAL_ACCOUNT ||--|| LEDGER_ACCOUNT : maps_to
-    FINANCIAL_TRANSACTION ||--o| JOURNAL_ENTRY : posts_as
+    FINANCIAL_TRANSACTION ||--|| JOURNAL_ENTRY : posts_as
     JOURNAL_ENTRY ||--|{ JOURNAL_LINE : contains
     LEDGER_ACCOUNT ||--o{ JOURNAL_LINE : receives
 
-    CATEGORY ||--o{ FINANCIAL_TRANSACTION : classifies
+    CATEGORY o|--o{ JOURNAL_LINE : classifies
     PAYEE ||--o{ FINANCIAL_TRANSACTION : identifies
 
     USER ||--o{ SHARED_EVENT : owns
@@ -189,15 +195,9 @@ erDiagram
 
 This is a conceptual diagram. It does not define every physical foreign key or optionality. The relational design must enforce tenant ownership and valid relationships.
 
-## 5. Core transaction lifecycle
+## 5. Transaction lifecycle
 
-Suggested lifecycle:
-- `DRAFT`: entered but not posted.
-- `PENDING_REVIEW`: requires review.
-- `POSTED`: accounting effect committed.
-- `REVERSED`: original posted transaction has been reversed through an explicit correction process.
-
-A posted transaction must not be silently edited in a way that changes historical accounting. Corrections should create a reversal and, where needed, a replacement transaction. The exact reversal lifecycle and treatment of pending bank transactions require a documented decision.
+Only posted transactions enter the core ledger. Stage imports and plans separately. A confirmed operation creates one canonical transaction and one balanced journal in a single commit. A correction appends one full inverse at the original effective date and an optional linked replacement atomically. Derive reversal status from the link while retaining both entries in balances. A real refund has its own effective date and linked expense adjustment (ADR-018).
 
 ## 6. Accounting examples
 
@@ -256,7 +256,7 @@ Owner pays ₹3,000 for four equal participants:
 - Expense debit for owner's share: ₹750.
 - Event/participant receivable debit: ₹2,250.
 
-The precise chart-of-accounts representation for participant receivables must be designed consistently. The event allocation records retain the participant-level breakdown. Do not also post the full ₹3,000 as an expense and then add a separate ₹2,250 asset without balancing the journal.
+Use owner-level event receivable and payable ledger accounts. The event allocation records retain the participant-level breakdown. Do not also post the full ₹3,000 as an expense and then add a separate ₹2,250 asset without balancing the journal.
 
 ### 6.7 Virtual allocation
 
@@ -282,17 +282,6 @@ Allocate ₹10,000 from unallocated funds to an emergency fund:
 12. A source record must not be confirmed more than once.
 13. Posted financial history must be corrected through auditable reversals/corrections.
 
-## 8. Open domain questions
+## 8. First-release scope
 
-The following must be resolved before the affected functionality is implemented:
-- INR-only initially or multi-currency from the first release?
-- Are pending transactions and bank reconciliation in the first release?
-- Can an event participant also be another Spendid user?
-- Are event splits equal-only initially, or do they support custom amounts/percentages?
-- How are rounding remainders allocated?
-- Can event expenses include multiple payers?
-- How are refunds, chargebacks and cancellations represented?
-- Are virtual fund allocations user-level or tied to specific financial accounts?
-- Which loan interest methods and repayment schedules are required?
-- Can one repayment settle multiple loans or one loan only?
-- What are the exact import idempotency and duplicate-review rules?
+ADR-016 through ADR-025 govern account dates, category splits, lifecycle, retries, access, events, loans, pooled funds, imports and reporting. Event participants remain private contacts. Only payments affecting the owner's books enter the owner ledger. Reconcile explicit payment splits to the full amount. Loan principal and manually entered interest can share one transaction. Funds draw on the owner's pooled bank and cash position.

@@ -1,7 +1,7 @@
 # Spendid — Development Progress
 
-**Last updated:** 2026-12-24  
-**Current phase:** 0 — Foundation verification and Codex handover  
+**Last updated:** 2026-12-25<br>
+**Current phase:** Phase 2 verified. Phase 3 identity and access is next.<br>
 **Priority:** Complete the application efficiently. Learning sessions are deferred.  
 **Baseline inspected:** `main` at `f01577110a07eccf02306825eb47e538d075cfdb` (before this documentation consolidation).
 
@@ -16,40 +16,40 @@ This is the live implementation checkpoint. It is not a replacement for the requ
 | Agent handover | Consolidated in this change | Root AGENTS.md supersedes the three GEMINI.md files |
 | Backend | Scaffolded | pom.xml targets Java 25 / Spring Boot 4.2.0; Maven Wrapper and main application class exist |
 | Backend dependencies | Declared | Web MVC, JPA, Security, Validation, Actuator, Flyway, PostgreSQL driver |
-| Database | Configured, not verified | infra/docker-compose.yml uses PostgreSQL 17 with persistent storage |
-| Backend configuration | Configured, not verified | application.yml has datasource, Flyway and Hibernate validation settings |
-| Frontend | Scaffolded | React + TypeScript + Vite starter; no application screens or API integration yet |
-| Database migrations | Not implemented | No migration files in inspected tree |
-| Business services and API | Not implemented | No domain Java modules/controllers/entities in inspected tree |
-| Tests | Scaffolded only | Spring Boot context-load test exists; no demonstrated passing test run |
+| Database | Verified locally | infra/docker-compose.yml uses PostgreSQL 18 with persistent storage |
+| Backend configuration | Verified locally | application.yml has datasource, Flyway and Hibernate validation settings |
+| Frontend | Scaffolded | React + TypeScript + Vite starter; development health proxy only, no application screens |
+| Database migrations | Implemented | Flyway V1 core ledger and V2 posting constraints, tested on disposable PostgreSQL 18 |
+| Business services and API | Not implemented | Eight package boundaries exist. Business services, controllers and entities remain pending. |
+| Tests | Backend suite | PostgreSQL ledger integrity, rollback, concurrency, architecture and HTTP smoke tests |
 | CI/CD, production deployment | Not implemented | No workflow/deployment setup in inspected tree |
 
-The owner previously reported that Maven was installed and Docker daemon responded on their Ubuntu machine. The takeover used a static repository inspection; no backend startup, frontend build, PostgreSQL health check, migration, or end-to-end connectivity was executed in this handover.
+At the initial handover, the owner had reported that Maven was installed and Docker daemon responded on their Ubuntu machine. The takeover used a static repository inspection; at that time no backend startup, frontend build, PostgreSQL health check, migration, or end-to-end connectivity was executed in this handover.
 
-## 2. Immediate next task — verify and harden foundation
+## 2. Foundation verification record
 
-Start here on a fresh Codex session. Review existing configuration and preserve the scaffold.
+Verified on main after c743ee2. See README section 8 for commands.
 
-- [ ] Sync local checkout with GitHub and check for uncommitted user changes.
-- [ ] Check JDK 25, Maven Wrapper, Node/npm and Docker Compose; validate declared dependency versions by resolving/building them.
-- [ ] Externalize committed development credentials, add a safe environment example and complete ignore rules; ensure credentials used outside local development are not reused.
-- [ ] Add PostgreSQL health check and restrict host binding as appropriate for local development; preserve existing volumes/data.
-- [ ] Verify database startup, readiness and connection from Spring Boot.
-- [ ] Run backend build/tests, start the server, verify a health endpoint with appropriate security configuration.
-- [ ] Generate/commit frontend dependency lockfile if missing, then run frontend build and lint.
-- [ ] Verify a minimal frontend-to-backend connectivity path with development proxy or appropriate CORS policy; keep actual financial features out of this checkpoint.
-- [ ] Document reproducible startup and test commands and record real outcomes here.
+- [x] Sync local checkout with GitHub and check for uncommitted user changes.
+- [x] Check JDK 25, Maven Wrapper, Node/npm and Docker Compose; validate declared dependency versions by resolving/building them.
+- [x] Externalize committed development credentials, add a safe environment example and complete ignore rules; ensure credentials used outside local development are not reused.
+- [x] Add PostgreSQL health check and restrict host binding as appropriate for local development; preserve existing volumes/data.
+- [x] Verify database startup, readiness and connection from Spring Boot.
+- [x] Run backend build/tests, start the server, verify a health endpoint with appropriate security configuration.
+- [x] Generate frontend dependency lockfile, then run frontend build and lint.
+- [x] Verify a minimal frontend-to-backend connectivity path with development proxy or appropriate CORS policy; keep actual financial features out of this checkpoint.
+- [x] Document reproducible startup and test commands and record real outcomes here.
 
-After foundation: resolve initial accounting/schema decisions with owner before implementing affected business models and migrations. Use the existing JPA/Hibernate and Flyway scaffold as the recommended starting point, subject to verification and decision review.
+Flyway applies pending versions at application startup. The integration suite runs against a separate disposable PostgreSQL instance.
 
 ## 3. Delivery roadmap
 
 | Phase | Work | Status / completion gate |
 |---|---|---|
-| 0 | Verify and harden foundation | Current; reproducible startup and checks pass |
-| 1 | Backend structure, configuration and testing infrastructure | Pending; consistent module boundaries and verified configuration |
-| 2 | Finalize core chart of accounts, posting rules, schema, Flyway and integration tests | Pending; relevant decisions approved, migrations and integrity tests pass |
-| 3 | Identity, ownership and authentication | Pending; security and access isolation verified |
+| 0 | Verify and harden foundation | Verified locally |
+| 1 | Backend structure, configuration and testing infrastructure | Verified locally with ArchUnit and isolated PostgreSQL 18 tests |
+| 2 | Finalize core chart of accounts, posting rules, schema, Flyway and integration tests | Database foundation implemented. See verification log. |
+| 3 | Identity, ownership and authentication | Pending |
 | 4 | Accounts, categories and basic metadata | Pending; correct ownership and opening-balance behavior |
 | 5 | Transactions, ledger, transfers, corrections and cash-flow queries | Pending; atomic balanced postings, idempotency, audit and concurrency tests |
 | 6 | Shared-event accounting | Pending; approved contribution/collection, allocation and settlement semantics tested |
@@ -62,23 +62,30 @@ After foundation: resolve initial accounting/schema decisions with owner before 
 
 Build in small increments and adjust sequencing when justified. Test and secure each phase as it is implemented. Do not defer all testing until phase 12. The scope is the full approved product, not just the current checkpoint.
 
-## 4. Open decisions and requirements to reconcile
+## 4. Decisions and remaining work
 
-The authoritative open-question register is [architecture-decisions.md](architecture-decisions.md). The following are reminders, not approvals.
-
-- Before core schema: INR-only or multi-currency; exact monetary scale/rounding; chart of accounts; opening balances; posting/reversal lifecycle; pending transactions; migration tool; user ownership/auth model; cash tracking scope.
-- Shared events: pooled collections and owner contribution (e.g. event fund) versus post-expense splitting; participant access, payers, allocation rounding, settlements, overpayments/refunds, and third-party activity.
-- Lending/borrowing: interest calculation, repayment schedules, principal versus interest components, fees and write-offs.
-- Virtual funds/budgets: user-level versus account-level allocations, category spending limits and alerts, and preventing allocated money from exceeding the approved available-funds model.
-- Imports: supported sources, identity/fingerprint strategy, repeated/overlapping statements, transfer-side matching and manual-entry deduplication.
-- Reporting: distinguish external cash flow, income/expense, transfers and outstanding receivables/liabilities, with both chronological and category-based views.
-
-Do not settle these implicitly. Record decisions at the point they are needed, update the relevant specifications, and proceed with independent tasks while awaiting owner input.
+[ADR-001 through ADR-025](architecture-decisions.md) are accepted. Deferred cases remain future scope. Follow the [posting matrix](phase-2-ledger-review.md) for service-level validation and the migration scripts for database constraints. Phase 3 needs Google OpenID Connect credentials for live testing and a private invitation flow. Phase 4 provisions the chart. Phase 5 implements transaction services, application-side validation, retry responses and linked refunds. Test authorization using distinct authenticated users before exposing financial endpoints.
 
 ## 5. Handover log
 
 - Repository foundation and original financial specification were established before Codex handover.
 - 2026-12-24: GitHub source and existing agent instructions inspected; root/backend/frontend Gemini rules consolidated under AGENTS.md; standalone Java lessons deferred; progress checkpoint established. No functional code changes or runtime test results in this documentation task.
+
+- 2026-12-24: Phase 0 verified locally on main. Initially no backend listener. JDK 25, Maven Wrapper 3.10.1, Node 24, npm 11 and Compose 5 verified. Fresh PostgreSQL 17 volume healthy on loopback. Root ignored .env with new local password, safe example, health proxy and npm lockfile added. Retire the former committed password wherever reused. Maven now ignores transitive repository declarations after Flyway metadata requests stalled. Clean verify passed (2 tests), npm install/build/lint passed. Direct and proxied health returned UP and anonymous JSON request to /api/private returned 401. Phase 1 started with real HTTP and PostgreSQL smoke tests. No business migrations or product authentication yet. Next establish backend module boundaries and isolated PostgreSQL test configuration before schema decisions.
+- 2026-12-24: Local Compose moved to PostgreSQL 18.7. Cleanup mistakenly removed both volumes. The current PostgreSQL 18 volume was recreated empty. Prior data was not restored.
+- 2026-12-25: Phase 1 on main. Established eight domain packages and test-only ArchUnit and Testcontainers checks. Clean verify passed six tests including PostgreSQL 18 isolation with POSTGRES_PORT=1, rollback, health, anonymous denial and module rules. A temporary lending reference to an internal accounts type correctly failed verification and was removed. Live backend and Vite health returned UP. No business migrations or authentication design implemented. Next review currency, precision, chart of accounts, posting lifecycle, ownership and persistence choices with the owner before migrations.
+
+- 2026-12-25: Started [Phase 2 review](phase-2-ledger-review.md) on main. Added open core decisions to the ADR register. A read-only PostgreSQL 18.7 probe confirmed fixed-scale coercion before precision checks. No DDL or business code changes. Next confirm currency, persistence and ownership, then chart and lifecycle before drafting migrations.
+
+- 2026-12-25: Approved INR-only postings with excess precision rejected (ADR-011) and JPA/Hibernate validation with Flyway only (ADR-012). Ownership remains open. Next clarify whether one deployment serves multiple private ledgers. Participant access and login method remain separate decisions. Documentation only, no migration or runtime changes.
+
+- 2026-12-25: ADR-013 approved multiple private ledgers from day one, initially for personal use with a future public launch. Added two-owner acceptance cases to the Phase 2 review. No migration or runtime changes. Next confirm the chart of accounts and opening balance treatment. Registration, login method, participant access and additional row-level security remain open.
+
+- 2026-12-25: ADR-014 approved Option B for ordinary income and expenses. Added a two-payment reporting acceptance case. Documentation only. Next confirm opening balances, then resolve category splits and posting lifecycle before schema review.
+
+- 2026-12-25: ADR-015 approved ledger-only openings, zero or positive. Added acceptance cases and [consolidated remaining proposals](phase-2-ledger-review.md#release-decisions) for owner review. No migrations or runtime changes. Next record approved choices and review the resulting schema before implementation.
+
+- 2026-12-25: Phase 2 on main. Finalized the remaining ADRs under delegated authority. Implemented Flyway V1 and V2. An initial reversal test exposed line-order dependence, corrected by matching inverse lines with multiplicity. Final `POSTGRES_PORT=1 ./mvnw -B -ntp clean verify` in backend passed all 27 tests (21 ledger/migration, 3 HTTP/database, 3 architecture). Verified fresh PostgreSQL 18 install, repeat migration, precision, owner constraints, category splits, atomic rollback, corrections and concurrent retries. The persistent development database was not migrated during this work. No live authentication or financial API tested. Next implement Phase 3 using ADR-020.
 
 ## 6. Update format for later sessions
 

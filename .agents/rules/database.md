@@ -27,158 +27,29 @@ The PostgreSQL design must:
 - **One application schema**, initially `public` unless a dedicated schema is explicitly chosen.
 - **UUID primary keys** for all tables.
 - **Relational foreign keys** — no JSONB as a substitute for relational modelling of core financial relationships.
-- **`NUMERIC(19,4)`** for all monetary amounts — never `FLOAT`, `DOUBLE PRECISION`, or `REAL`.
+- **`inr_amount`** for all monetary amounts — never `FLOAT`, `DOUBLE PRECISION`, or `REAL`.
 - **`TIMESTAMPTZ`** for all instants/timestamps; **`DATE`** for date-only concepts.
-- **Backend-owned migrations** — choose one tool (Flyway or Liquibase) before implementation; do not mix.
+- JPA/Hibernate validates the schema. Flyway exclusively manages backend migrations (ADR-012).
 - **No separate database per financial domain.** Domain separation is through table ownership, foreign keys, service boundaries, and package boundaries.
 
 ---
 
-## 3. Double-Entry Ledger Model
+## 3. Core ledger schema
 
-> Source: `docs/database-design.md §3`
+The authoritative physical definitions are in backend/src/main/resources/db/migration. V1 creates relations and indexes. V2 enforces immutable postings at commit. Later sections describe future feature tables. Do not create them until the corresponding phase.
 
-### 3.1 Why use a ledger?
+- users has a UUID and reporting time zone. Phase 3 adds external identity mapping (ADR-020).
+- ledger_accounts uses owner-scoped codes. BANK and CASH are debit-normal assets. Each financial_accounts row links uniquely to a matching asset kind and owner. GENERAL_INCOME and OPENING_EQUITY are credit-normal, GENERAL_EXPENSE debit-normal. Each system kind is unique per owner. Phase 4 provisions the chart.
+- categories supports nested same-kind, same-owner parents. Each categorized income or expense line carries one category. Exact splits are multiple lines. Unclassified lines remain visible in totals.
+- financial_transactions stores posted events only. Keep original and inverse, derive reversed status from reversal_of and link a replacement through replaces. No editable balance or status. Actor equals owner for current operations. Store a canonical request fingerprint and a unique owner, kind and idempotency key combination. Replay handling belongs to Phase 5.
+- journal_entries shares the transaction UUID. Insert the transaction, journal and journal_lines within one database transaction, in that order. The database stamps the inserting transaction ID to prevent later appends. Deferred checks require a nonempty balanced journal and enforce posting shapes. Reversals match the original multiset of lines with debit and credit exchanged. Replacement and reversal commit together.
+- Positive openings link to the financial account once on its opening date. Zero requires no journal. Amounts use the inr_amount domain over NUMERIC with scale and range checks. No automatic rounding. All monetary rows are INR.
+- Effective dates follow the owner's time zone. Audit timestamps use TIMESTAMPTZ. Financial transaction, journal and line history is append-only. Restrict production runtime privileges to necessary DML, excluding TRUNCATE and DDL.
+- Core postings cover OPENING, INCOME, EXPENSE, TRANSFER and REVERSAL. Extend the controlled kinds and validation together for later workflows. See ADR-016 through ADR-025.
 
-A transaction-type label and a mutable account balance are not sufficient to guarantee financial correctness.
+## 4. Additional transaction metadata
 
-A double-entry ledger records the complete accounting effect of each posted event. Every journal entry must satisfy:
-
-```
-SUM(debit amounts) = SUM(credit amounts)
-```
-
-The ledger supports: account balance derivation, transfers, receivables and liabilities, income and expense classification, reconciliation and audit, future reporting without guessing the meaning of cash inflows/outflows.
-
-### 3.2 `ledger_accounts` table
-
-```sql
-id              UUID PRIMARY KEY
-user_id         UUID NOT NULL REFERENCES users(id)
-code            VARCHAR(50) NOT NULL
-name            VARCHAR(150) NOT NULL
-account_type    VARCHAR(20) NOT NULL   -- ASSET | LIABILITY | EQUITY | INCOME | EXPENSE
-normal_balance  VARCHAR(6) NOT NULL    -- DEBIT | CREDIT
-currency_code   CHAR(3) NOT NULL
-is_system       BOOLEAN NOT NULL DEFAULT FALSE
-is_active       BOOLEAN NOT NULL DEFAULT TRUE
-created_at      TIMESTAMPTZ NOT NULL
-updated_at      TIMESTAMPTZ NOT NULL
-
-UNIQUE (user_id, code)
-```
-
-### 3.3 `journal_entries` table
-
-```sql
-id                        UUID PRIMARY KEY
-user_id                   UUID NOT NULL REFERENCES users(id)
-financial_transaction_id  UUID NOT NULL
-entry_date                TIMESTAMPTZ NOT NULL
-status                    VARCHAR(20) NOT NULL
-description               TEXT
-reversal_of_entry_id      UUID NULL REFERENCES journal_entries(id)
-created_at                TIMESTAMPTZ NOT NULL
-```
-
-> A posted transaction should have one canonical journal entry unless a specifically documented multi-entry accounting case requires otherwise. Enforce intended cardinality with a `UNIQUE` constraint on `financial_transaction_id` if one journal entry per transaction is the chosen model.
-
-### 3.4 `journal_lines` table
-
-```sql
-id                UUID PRIMARY KEY
-journal_entry_id  UUID NOT NULL REFERENCES journal_entries(id)
-ledger_account_id UUID NOT NULL REFERENCES ledger_accounts(id)
-line_number       SMALLINT NOT NULL
-debit_amount      NUMERIC(19,4) NOT NULL DEFAULT 0 CHECK (debit_amount >= 0)
-credit_amount     NUMERIC(19,4) NOT NULL DEFAULT 0 CHECK (credit_amount >= 0)
-description       TEXT
-
-UNIQUE (journal_entry_id, line_number)
--- Exactly one of debit_amount or credit_amount must be positive per line
-```
-
-> A normal SQL `CHECK` constraint cannot validate that sums across multiple journal lines balance. Enforce journal balancing in a **trusted posting service** AND through a **deferred constraint trigger** or another robust database-level posting mechanism. Do not assume application validation alone is sufficient for a production ledger.
-
-> Posted journal lines are **immutable** except through a controlled reversal/correction mechanism.
-
-### 3.5 `financial_accounts` table
-
-```sql
-id                UUID PRIMARY KEY
-user_id           UUID NOT NULL REFERENCES users(id)
-ledger_account_id UUID NOT NULL   -- UNIQUE: one financial account per ledger account
-name              VARCHAR(150) NOT NULL
-account_type      VARCHAR(30) NOT NULL
-currency_code     CHAR(3) NOT NULL
-opening_balance   NUMERIC(19,4) NOT NULL
-is_active         BOOLEAN NOT NULL DEFAULT TRUE
-created_at        TIMESTAMPTZ NOT NULL
-updated_at        TIMESTAMPTZ NOT NULL
-```
-
-**Opening balance rules:**
-- Prefer an opening-balance journal entry against an opening-balance equity account rather than adding an untracked amount outside the ledger.
-- Do not count both the stored `opening_balance` and an opening journal posting.
-- Final schema must decide whether `opening_balance` remains as immutable source metadata or is removed after opening-balance journal creation.
-- There must be **one authoritative source** for calculated balances.
-
-**Constraints:**
-- `UNIQUE (ledger_account_id)` — one financial account maps to exactly one ledger account.
-- Composite ownership: financial account and mapped ledger account must belong to the same user.
-- Currency consistency between financial account and ledger account.
-
----
-
-## 4. Core Transaction Tables
-
-> Source: `docs/database-design.md §4`
-
-### 4.1 `users` table
-
-```sql
-id             UUID PRIMARY KEY
-email          VARCHAR(255) NOT NULL UNIQUE
-password_hash  VARCHAR(255) NOT NULL   -- only if local password auth is chosen
-created_at     TIMESTAMPTZ NOT NULL
-updated_at     TIMESTAMPTZ NOT NULL
-```
-
-> Authentication design is not finalized. Do not assume password authentication if an external identity provider is selected.
-
-### 4.2 `financial_transactions` table
-
-```sql
-id                UUID PRIMARY KEY
-user_id           UUID NOT NULL REFERENCES users(id)
-transaction_type  VARCHAR(40) NOT NULL   -- constrained enum/reference table, never free text
-transaction_date  TIMESTAMPTZ NOT NULL
-description       TEXT NOT NULL
-status            VARCHAR(20) NOT NULL   -- DRAFT | PENDING_REVIEW | POSTED | REVERSED
-category_id       UUID NULL
-payee_id          UUID NULL
-source_type       VARCHAR(30) NOT NULL
-notes             TEXT NULL
-created_at        TIMESTAMPTZ NOT NULL
-updated_at        TIMESTAMPTZ NOT NULL
-```
-
-> `financial_transactions` is the canonical user-facing financial event. The journal is the authoritative accounting effect. Avoid storing redundant amount/direction fields if they can be derived unambiguously from journal lines; if stored for search/display, enforce consistency.
-
-> The exact transaction type catalogue must be defined as a controlled enum/reference table or constrained value set. **Never use unconstrained free-text.**
-
-### 4.3 `categories` table
-
-```sql
-id             UUID PRIMARY KEY
-user_id        UUID NOT NULL REFERENCES users(id)
-name           VARCHAR(100) NOT NULL
-category_type  VARCHAR(20) NOT NULL   -- distinguish income vs expense categories
-parent_id      UUID NULL
-is_active      BOOLEAN NOT NULL DEFAULT TRUE
-```
-
-> Use composite unique key or ownership-aware foreign keys to prevent cross-user parent/category references. Transfers and principal movements should **not** be forced into ordinary income/expense categories.
+Payees and attachments below are future extensions. Apply same-owner constraints and protected storage access.
 
 ### 4.4 `payees` table
 
@@ -208,6 +79,8 @@ created_at                TIMESTAMPTZ NOT NULL
 ---
 
 ## 5. Shared-Event Tables
+
+ADR-021 requires a payer and an event amount. Require a linked owner transaction for owner accounting effects and omit the link for purely third-party activity. Settlements against multiple obligations require explicit allocations.
 
 > Source: `docs/database-design.md §5`
 
@@ -242,7 +115,7 @@ created_at          TIMESTAMPTZ NOT NULL
 ```sql
 id                        UUID PRIMARY KEY
 event_id                  UUID NOT NULL
-financial_transaction_id  UUID NOT NULL
+financial_transaction_id  UUID NULL
 created_at                TIMESTAMPTZ NOT NULL
 
 UNIQUE (event_id, financial_transaction_id)
@@ -256,13 +129,13 @@ UNIQUE (event_id, financial_transaction_id)
 id                UUID PRIMARY KEY
 event_expense_id  UUID NOT NULL
 participant_id    UUID NOT NULL
-allocated_amount  NUMERIC(19,4) NOT NULL CHECK (allocated_amount >= 0)
+allocated_amount  inr_amount NOT NULL CHECK (allocated_amount >= 0)
 created_at        TIMESTAMPTZ NOT NULL
 
 UNIQUE (event_expense_id, participant_id)
 ```
 
-> Allocation totals must reconcile with the event expense amount. This is a cross-row invariant — enforce in the posting workflow and with a deferred database trigger. Define currency and rounding rules before implementation.
+> Allocation totals must reconcile with the event expense amount. This is a cross-row invariant — enforce in the posting workflow and with a deferred database trigger. Use the INR split policy in ADR-021.
 
 ### 5.5 `event_settlements` table
 
@@ -271,8 +144,8 @@ id                    UUID PRIMARY KEY
 event_id              UUID NOT NULL
 payer_participant_id  UUID NOT NULL
 payee_participant_id  UUID NOT NULL
-financial_transaction_id UUID NOT NULL
-amount                NUMERIC(19,4) NOT NULL CHECK (amount > 0)
+financial_transaction_id UUID NULL
+amount                inr_amount NOT NULL CHECK (amount > 0)
 settlement_date       TIMESTAMPTZ NOT NULL
 created_at            TIMESTAMPTZ NOT NULL
 ```
@@ -283,6 +156,8 @@ created_at            TIMESTAMPTZ NOT NULL
 
 ## 6. Lending and Borrowing Tables
 
+Require an owner-matched origination transaction reference on every loan and distinct principal and interest components (ADR-022).
+
 > Source: `docs/database-design.md §6`
 
 ### 6.1 `loans` table
@@ -292,7 +167,7 @@ id                UUID PRIMARY KEY
 user_id           UUID NOT NULL REFERENCES users(id)
 direction         VARCHAR(20) NOT NULL CHECK (direction IN ('LENT','BORROWED'))
 counterparty_name VARCHAR(150) NOT NULL
-principal_amount  NUMERIC(19,4) NOT NULL CHECK (principal_amount > 0)
+principal_amount  inr_amount NOT NULL CHECK (principal_amount > 0)
 currency_code     CHAR(3) NOT NULL
 issue_date        DATE NOT NULL
 due_date          DATE
@@ -309,7 +184,7 @@ updated_at        TIMESTAMPTZ NOT NULL
 id                        UUID PRIMARY KEY
 loan_id                   UUID NOT NULL
 financial_transaction_id  UUID NOT NULL
-principal_amount          NUMERIC(19,4) NOT NULL CHECK (principal_amount > 0)
+principal_amount          inr_amount NOT NULL CHECK (principal_amount > 0)
 repayment_date            DATE NOT NULL
 created_at                TIMESTAMPTZ NOT NULL
 ```
@@ -322,7 +197,7 @@ created_at                TIMESTAMPTZ NOT NULL
 id                        UUID PRIMARY KEY
 loan_id                   UUID NOT NULL
 financial_transaction_id  UUID NOT NULL
-interest_amount           NUMERIC(19,4) NOT NULL CHECK (interest_amount > 0)
+interest_amount           inr_amount NOT NULL CHECK (interest_amount > 0)
 interest_date             DATE NOT NULL
 created_at                TIMESTAMPTZ NOT NULL
 ```
@@ -341,7 +216,7 @@ created_at                TIMESTAMPTZ NOT NULL
 id             UUID PRIMARY KEY
 user_id        UUID NOT NULL REFERENCES users(id)
 name           VARCHAR(150) NOT NULL
-target_amount  NUMERIC(19,4)
+target_amount  inr_amount
 currency_code  CHAR(3) NOT NULL
 status         VARCHAR(20) NOT NULL
 created_at     TIMESTAMPTZ NOT NULL
@@ -356,7 +231,7 @@ user_id         UUID NOT NULL REFERENCES users(id)
 operation_id    UUID NOT NULL
 fund_id         UUID NOT NULL
 movement_type   VARCHAR(20) NOT NULL
-amount          NUMERIC(19,4) NOT NULL CHECK (amount > 0)
+amount          inr_amount NOT NULL CHECK (amount > 0)
 effective_date  DATE NOT NULL
 notes           TEXT
 created_at      TIMESTAMPTZ NOT NULL
@@ -364,11 +239,13 @@ created_at      TIMESTAMPTZ NOT NULL
 
 > For a reallocation, create paired source/destination movements under the same `operation_id` and commit them atomically, or use a dedicated reallocation parent record. **Do not permit a reallocation to alter actual cash ledger accounts.**
 
-> The decision whether allocation is user-level or tied to a financial account remains open. If account-specific, include and validate the relevant account reference.
+> ADR-023 pools funds per owner across bank and cash accounts.
 
 ---
 
 ## 8. Import and Review Tables
+
+Batch identity includes the owner, financial account and file fingerprint. Reopen an identical batch for the same account (ADR-024).
 
 > Source: `docs/database-design.md §8`
 
@@ -430,6 +307,8 @@ created_at          TIMESTAMPTZ NOT NULL
 ---
 
 ## 9. Ownership and Tenant Integrity
+
+Test with two independent owners from the first business migration (ADR-013). Journal lines must reference an entry and ledger account of the same owner.
 
 > Source: `docs/database-design.md §9`
 
@@ -504,9 +383,9 @@ Initial indexes — validate against actual query patterns before adding specula
 | Table | Index |
 |---|---|
 | `financial_accounts` | `(user_id, is_active)` |
-| `financial_transactions` | `(user_id, transaction_date DESC)` |
-| `financial_transactions` | `(user_id, transaction_type, transaction_date)` |
-| `journal_entries` | `(user_id, entry_date DESC)` |
+| `financial_transactions` | `(user_id, effective_date DESC)` |
+| `financial_transactions` | `(user_id, kind, effective_date)` |
+| `journal_entries` | `(user_id, id)` |
 | `journal_lines` | `(ledger_account_id, journal_entry_id)` |
 | `categories` | `(user_id, category_type)` |
 | `shared_events` | `(user_id, status)` |
@@ -563,18 +442,6 @@ Initial indexes — validate against actual query patterns before adding specula
 
 ---
 
-## 14. Migration and Implementation Guidance
+## 14. Migration discipline
 
-> Source: `docs/database-design.md §14`
-
-Before creating any migrations:
-
-1. Resolve the open decisions in `docs/architecture-decisions.md`.
-2. Confirm the chart of accounts and posting rules.
-3. Confirm transaction lifecycle and reversal semantics.
-4. Confirm currency and rounding policy.
-5. Choose **one** migration tool — Flyway or Liquibase — before implementation.
-6. Produce reviewed PostgreSQL DDL and migration scripts.
-7. Add database integration tests for all invariants.
-
-> **Do not create migrations directly from this conceptual table list without resolving ownership, composite foreign keys, check constraints, deferred balancing enforcement, and lifecycle semantics.**
+Use the accepted ADRs, review each Flyway script before applying it, and run a clean PostgreSQL install, repeat migration, commit failure and concurrency tests. Never modify an already deployed version. Future feature sketches require corresponding owner keys, currency, audit and validation constraints.
