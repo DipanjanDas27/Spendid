@@ -64,6 +64,7 @@ Cash inflow/outflow alone does not determine income/expense classification. Tran
 The system shall:
 - Support multiple financial accounts.
 - Initially support bank accounts, cash accounts and an extensible other-account type.
+- Full and partial merchant refunds reduce the original expense categories on receipt. Prevent over-refunding per category. Require reversal of active refunds before correcting the expense, then re-enter valid receipts against its replacement (ADR-018).
 - Accept zero or positive INR openings only. Zero creates no journal. For a positive opening, debit the account asset and credit Opening Balance Equity once. Derive balances solely from posted lines. Exclude openings from income, expenses and cash flow. Correct posted openings by audited reversal and replacement where needed.
 - Use General Income and General Expense for ordinary postings. Users can create categories independently of the ledger chart. Category totals must reconcile to posted amounts (ADR-014).
 - Record income and expenses.

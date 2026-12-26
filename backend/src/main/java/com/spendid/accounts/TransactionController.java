@@ -5,6 +5,7 @@ import java.util.UUID;
 import com.spendid.operations.api.CommandLog.Result;
 import com.spendid.transactions.api.Correction;
 import com.spendid.transactions.api.ManualPosting;
+import com.spendid.transactions.api.Refund;
 import com.spendid.transactions.api.Transfer;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -35,5 +36,11 @@ class TransactionController {
 	Result correct(@PathVariable UUID id, @RequestHeader("Idempotency-Key") UUID key,
 			@Valid @RequestBody Correction request) {
 		return accounts.correct(id, key, request);
+	}
+
+	@PostMapping("/api/refunds")
+	@ResponseStatus(HttpStatus.CREATED)
+	Result refund(@RequestHeader("Idempotency-Key") UUID key, @Valid @RequestBody Refund request) {
+		return accounts.refund(key, request);
 	}
 }

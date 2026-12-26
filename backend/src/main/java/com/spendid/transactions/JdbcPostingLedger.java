@@ -2,11 +2,13 @@ package com.spendid.transactions;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.UUID;
 
 import com.spendid.identity.api.CurrentOwner;
 import com.spendid.transactions.api.Correction;
 import com.spendid.transactions.api.ManualPosting;
+import com.spendid.transactions.api.Refund;
 import com.spendid.transactions.api.Transfer;
 import com.spendid.transactions.api.PostingLedger;
 import org.jspecify.annotations.Nullable;
@@ -83,6 +85,10 @@ class JdbcPostingLedger implements PostingLedger {
 				""", Boolean.class, user, original))) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "Transaction cannot be reversed again");
 		}
+		if (kinds.getFirst().equals("EXPENSE") && Boolean.TRUE.equals(db.queryForObject(
+				"select has_active_refunds(?,?)", Boolean.class, user, original))) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "Reverse active merchant refunds first");
+		}
 		if (request.action() == Correction.Action.REPLACE
 				&& kinds.getFirst().equals("OPENING") != (request.openingBalance() != null)) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Opening corrections must preserve the account");
@@ -120,6 +126,63 @@ class JdbcPostingLedger implements PostingLedger {
 						case when debit_amount > 0 then ? else 0 end, case when credit_amount > 0 then ? else 0 end
 					from journal_lines where user_id=? and journal_entry_id=?
 					""", result, total, total, user, original);
+		}
+	}
+
+	@Override
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void lockExpense(UUID expense) {
+		var kinds = db.queryForList("""
+				select kind from financial_transactions where user_id=? and id=? for no key update
+				""", String.class, owner.requireId(), expense);
+		if (kinds.isEmpty()) {
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+		}
+		if (!kinds.getFirst().equals("EXPENSE")) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Refunds require an expense");
+		}
+	}
+
+	@Override
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void refund(UUID id, UUID asset, Refund request, UUID key, byte[] fingerprint, @Nullable UUID replaces) {
+		var user = owner.requireId();
+		var expense = request.expenseId();
+		var total = amount(request.amount());
+		var amounts = request.splits().stream().map(split -> amount(split.amount())).toList();
+		if (total.compareTo(amounts.stream().reduce(BigDecimal.ZERO, BigDecimal::add)) != 0) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Refund splits must equal the amount received");
+		}
+		// Read after the expense lock so a concurrent refund is visible. Include archived categories.
+		var remaining = new HashMap<UUID, BigDecimal>();
+		db.query("select category_id, remaining from refundable_amounts(?,?)", rs -> {
+			remaining.put(rs.getObject(1, UUID.class), rs.getBigDecimal(2));
+		}, user, expense);
+		for (int i = 0; i < amounts.size(); i++) {
+			var category = request.splits().get(i).categoryId();
+			var left = remaining.getOrDefault(category, BigDecimal.ZERO).subtract(amounts.get(i));
+			if (left.signum() < 0) {
+				throw new ResponseStatusException(HttpStatus.CONFLICT, "Refund exceeds remaining category amount");
+			}
+			remaining.put(category, left);
+		}
+		var description = request.description();
+		int inserted = db.update("""
+				insert into financial_transactions(id,user_id,actor_id,kind,effective_date,description,
+					idempotency_key,request_fingerprint,payee_id,refund_of,replaces)
+				select ?,user_id,user_id,'REFUND',?,?,?,?,payee_id,id,?
+				from financial_transactions where user_id=? and id=? and kind='EXPENSE' and effective_date<=?
+				""", id, request.effectiveDate(), description == null || description.isBlank() ? "Merchant refund" : description.strip(),
+				key, fingerprint, replaces, user, expense, request.effectiveDate());
+		if (inserted != 1) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Refund predates expense");
+		}
+		db.update("insert into journal_entries(id,user_id) values (?,?)", id, user);
+		var general = db.queryForObject("select id from ledger_accounts where user_id=? and kind='GENERAL_EXPENSE'",
+				UUID.class, user);
+		line(user, id, 1, asset, null, true, total);
+		for (int i = 0; i < amounts.size(); i++) {
+			line(user, id, i + 2, general, request.splits().get(i).categoryId(), false, amounts.get(i));
 		}
 	}
 

@@ -404,4 +404,168 @@ class AccountApiTests {
 		assertThat(count("financial_transactions")).isEqualTo(4);
 		assertThat(get(alice,"accounts/"+bank).path("balance").asString()).isEqualTo("0.00");
 	}
+
+	private static final String REFUND = """
+			{"expenseId":"%s","accountId":"%s","effectiveDate":"2025-02-01","currency":"INR",
+			 "amount":"%s","splits":[{"categoryId":"%s","amount":"%s"}]}
+			""";
+
+	@Test
+	void partialThenRemainingRefundRetainsPayeeAndArchivedCategories() throws Exception {
+		var bank = create(alice,"accounts",randomUUID(),BANK);
+		var cash = create(alice,"accounts",randomUUID(),CASH);
+		var category = create(alice,"categories",randomUUID(),CATEGORY);
+		var payee = create(alice,"payees",randomUUID(),"{\"name\":\"Shop\"}");
+		var expense = create(alice,"transactions",randomUUID(),PAYMENT.formatted(bank,category,payee));
+		call(alice,"categories/"+category,"PUT",randomUUID(),ARCHIVE,200);
+		var key = randomUUID();
+		var body = REFUND.formatted(expense,cash,"6",category,"6");
+		call(bob,"refunds","POST",key,body,404);
+		call(alice,"refunds","POST",key,body.replace(cash,create(bob,"accounts",randomUUID(),CASH)),404);
+		call(alice,"refunds","POST",key,body.replace("2025-02","2024-02"),400);
+		call(alice,"refunds","POST",key,body.replace("\"6\"","\"6.000\""),400);
+		var first = create(alice,"refunds",key,body);
+		assertThat(create(alice,"refunds",key,body)).isEqualTo(first);
+		call(alice,"refunds","POST",key,body.replace("\"6\"","\"5\""),409);
+		call(alice,"refunds","POST",randomUUID(),body,409);
+		assertThat(get(alice,"accounts/"+cash).path("balance").asString()).isEqualTo("6.00");
+		var repeatedCategory = REFUND.formatted(expense,cash,"6",category,"3")
+				.replace("}]", "},{\"categoryId\":\"" + category + "\",\"amount\":\"3\"}]");
+		call(alice,"refunds","POST",randomUUID(),repeatedCategory,409);
+		var remaining = REFUND.formatted(expense,bank,"4.01",category,"4")
+				.replace("}]", "},{\"amount\":\"0.01\"}]");
+		create(alice,"refunds",randomUUID(),remaining);
+		assertThat(get(alice,"accounts").path("totalBalance").asString()).isEqualTo("500.01");
+		assertThat(db.queryForObject("""
+				select count(*) from financial_transactions where refund_of=? and payee_id=?
+				and kind='REFUND' and effective_date=date '2025-02-01'
+				""",Integer.class,UUID.fromString(expense),UUID.fromString(payee))).isEqualTo(2);
+		create(alice,corrections(first),randomUUID(),REVERSE);
+		create(alice,"refunds",randomUUID(),body);
+		assertThat(get(alice,"accounts").path("totalBalance").asString()).isEqualTo("500.01");
+	}
+
+	@Test
+	void competingFullRefundsCannotBothConsumeTheExpense() throws Exception {
+		var cash = create(alice,"accounts",randomUUID(),CASH);
+		var bank = create(alice,"accounts",randomUUID(),BANK);
+		var category = create(alice,"categories",randomUUID(),CATEGORY);
+		var payee = create(alice,"payees",randomUUID(),"{\"name\":\"Shop\"}");
+		var expense = create(alice,"transactions",randomUUID(),PAYMENT.formatted(bank,category,payee));
+		var body = REFUND.formatted(expense,bank,"10.01",category,"10")
+				.replace("}]", "},{\"amount\":\"0.01\"}]");
+		java.util.function.Function<String, java.util.concurrent.Callable<Integer>> attempt = destination -> () -> {
+			var request = HttpRequest.newBuilder(uri("refunds")).header("Cookie",alice.cookies())
+					.header("Idempotency-Key",randomUUID().toString()).header("X-XSRF-TOKEN",alice.csrf())
+					.header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(
+							body.replace(bank,destination))).build();
+			return http.send(request,HttpResponse.BodyHandlers.discarding()).statusCode();
+		};
+		try (var pool = Executors.newFixedThreadPool(2)) {
+			var one = pool.submit(attempt.apply(bank));
+			var two = pool.submit(attempt.apply(cash));
+			assertThat(List.of(one.get(15,TimeUnit.SECONDS),two.get(15,TimeUnit.SECONDS)))
+					.containsExactlyInAnyOrder(201,409);
+		}
+		assertThat(get(alice,"accounts").path("totalBalance").asString()).isEqualTo("500.01");
+	}
+
+	@Test
+	void reverseRefundBeforeCorrectingExpenseThenRelinkByReentry() throws Exception {
+		var bank = create(alice,"accounts",randomUUID(),BANK);
+		var category = create(alice,"categories",randomUUID(),CATEGORY);
+		var payee = create(alice,"payees",randomUUID(),"{\"name\":\"Shop\"}");
+		var purchase = PAYMENT.formatted(bank,category,payee);
+		var expense = create(alice,"transactions",randomUUID(),purchase);
+		var refund = REFUND.formatted(expense,bank,"2",category,"2");
+		var first = create(alice,"refunds",randomUUID(),refund);
+		var correction = """
+				{"action":"REPLACE","reason":"Wrong purchase amount","posting":%s}
+				""".formatted(purchase.replace("10.01","9.01").replace("\"10\"","\"9\""));
+		var key = randomUUID();
+		call(alice,corrections(expense),"POST",randomUUID(),REVERSE,409);
+		call(alice,corrections(expense),"POST",key,correction,409);
+		var correctedRefund = create(alice,corrections(first),randomUUID(),"""
+				{"action":"REPLACE","reason":"Wrong refund amount","refund":%s}
+				""".formatted(refund.replace("\"2\"","\"3\"")));
+		call(alice,corrections(expense),"POST",key,correction,409);
+		create(alice,corrections(correctedRefund),randomUUID(),REVERSE);
+		var replacement = create(alice,corrections(expense),key,correction);
+		call(alice,"refunds","POST",randomUUID(),refund,409);
+		create(alice,"refunds",randomUUID(),REFUND.formatted(replacement,bank,"3",category,"3"));
+		assertThat(get(alice,"accounts/"+bank).path("balance").asString()).isEqualTo("494.00");
+	}
+
+	@Test
+	void historyPagesWholeJournalsAndScopesEveryRead() throws Exception {
+		var bank = create(alice,"accounts",randomUUID(),BANK);
+		var category = create(alice,"categories",randomUUID(),CATEGORY);
+		var payee = create(alice,"payees",randomUUID(),"{\"name\":\"Shop\"}");
+		var expense = create(alice,"transactions",randomUUID(),PAYMENT.formatted(bank,category,payee));
+		var refund = create(alice,"refunds",randomUUID(),REFUND.formatted(expense,bank,"2",category,"2"));
+		call(alice,"accounts/"+bank,"PUT",randomUUID(),ARCHIVE,200);
+		var filter = "transactions?limit=1&accountId="+bank+"&categoryId="+category+"&payeeId="+payee;
+		var first = get(alice,filter);
+		assertThat(first.path("hasMore").asBoolean()).isTrue();
+		assertThat(first.at("/items/0/id").asString()).isEqualTo(refund);
+		assertThat(first.at("/items/0/refundOf").asString()).isEqualTo(expense);
+		var second = get(alice,filter+"&offset=1");
+		assertThat(second.path("hasMore").asBoolean()).isFalse();
+		assertThat(second.at("/items/0/lines").size()).isEqualTo(3);
+		assertThat(second.at("/items/0/amount").asString()).isEqualTo("10.01");
+		assertThat(second.at("/items/0/lines/0/accountId").asString()).isEqualTo(bank);
+		assertThat(get(alice,"transactions/"+expense)).isEqualTo(second.at("/items/0"));
+		assertThat(get(alice,"transactions?kind=OPENING").path("items").size()).isEqualTo(1);
+		assertThat(get(alice,"transactions?from=2025-02-01&to=2025-02-01").path("items").size()).isEqualTo(1);
+		assertThat(get(bob,"transactions").path("items").size()).isZero();
+		assertThat(get(bob,"cash-flow").path("inflow").asString()).isEqualTo("0.00");
+		for (var path : List.of("transactions/"+expense,"transactions?accountId="+bank,"cash-flow?accountId="+bank)) {
+			call(bob,path,"GET",randomUUID(),"",404);
+		}
+		for (var path : List.of("transactions?limit=0","transactions?offset=-1","transactions?limit=101",
+				"cash-flow?from=2025-02-01&to=2025-01-01")) {
+			call(alice,path,"GET",randomUUID(),"",400);
+		}
+	}
+
+	@Test
+	void externalFlowsReconcileAcrossAccountsAndRefundPeriods() throws Exception {
+		var bank = create(alice,"accounts",randomUUID(),BANK);
+		var cash = create(alice,"accounts",randomUUID(),CASH);
+		var category = create(alice,"categories",randomUUID(),CATEGORY);
+		var payee = create(alice,"payees",randomUUID(),"{\"name\":\"Shop\"}");
+		var payment = PAYMENT.formatted(cash,category,payee);
+		create(alice,"transactions",randomUUID(),payment.replace("EXPENSE","INCOME")
+				.replace("\""+category+"\"","null").replace(cash,bank));
+		create(alice,"transfers",randomUUID(),TRANSFER.formatted(bank,cash,"100"));
+		var expense = create(alice,"transactions",randomUUID(),payment);
+		var refund = create(alice,"refunds",randomUUID(),REFUND.formatted(expense,bank,"2",category,"2"));
+		var all = get(alice,"cash-flow");
+		assertThat(all.path("inflow").asString()).isEqualTo("12.01");
+		assertThat(all.path("outflow").asString()).isEqualTo("10.01");
+		assertThat(all.path("income").asString()).isEqualTo("10.01");
+		assertThat(all.path("expenses").asString()).isEqualTo("8.01");
+		assertThat(all.path("netCashFlow").asString()).isEqualTo("2.00");
+		assertThat(all.path("transfersIn").asString()).isEqualTo("100.00");
+		assertThat(all.path("transfersOut").asString()).isEqualTo("100.00");
+		assertThat(get(alice,"accounts").path("totalBalance").asString()).isEqualTo("502.01");
+		var february = get(alice,"cash-flow?from=2025-02-01&to=2025-02-28");
+		assertThat(february.path("income").asString()).isEqualTo("0.00");
+		assertThat(february.path("expenses").asString()).isEqualTo("-2.00");
+		assertThat(february.path("refunds").asString()).isEqualTo("2.00");
+		var wallet = get(alice,"cash-flow?accountId="+cash);
+		assertThat(wallet.path("netCashFlow").asString()).isEqualTo("-10.01");
+		assertThat(wallet.path("transfersIn").asString()).isEqualTo("100.00");
+		assertThat(wallet.path("transfersOut").asString()).isEqualTo("0.00");
+		var reversal = create(alice,corrections(refund),randomUUID(),REVERSE);
+		assertThat(get(alice,"transactions/"+refund).path("reversedBy").asString()).isEqualTo(reversal);
+		var replacement = create(alice,corrections(expense),randomUUID(),"""
+				{"action":"REPLACE","reason":"Wrong amount","posting":%s}
+				""".formatted(payment.replace("10.01","9.01").replace("\"10\"","\"9\"")));
+		assertThat(get(alice,"transactions/"+expense).path("replacedBy").asString()).isEqualTo(replacement);
+		var corrected = get(alice,"cash-flow");
+		assertThat(corrected.path("refunds").asString()).isEqualTo("0.00");
+		assertThat(corrected.path("outflow").asString()).isEqualTo("9.01");
+		assertThat(corrected.path("netCashFlow").asString()).isEqualTo("1.00");
+	}
 }

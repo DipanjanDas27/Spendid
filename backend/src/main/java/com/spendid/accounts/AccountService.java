@@ -17,6 +17,7 @@ import com.spendid.operations.api.CommandLog.Result;
 import com.spendid.transactions.api.AccountLedger;
 import com.spendid.transactions.api.Correction;
 import com.spendid.transactions.api.ManualPosting;
+import com.spendid.transactions.api.Refund;
 import com.spendid.transactions.api.Transfer;
 import com.spendid.transactions.api.PostingLedger;
 import com.spendid.transactions.api.AccountLedger.Asset;
@@ -65,6 +66,20 @@ class AccountService {
 	}
 
 	@Transactional
+	public Result refund(UUID key, Refund request) {
+		var user = owner.requireId();
+		var id = UUID.randomUUID();
+		return commands.execute(Operation.POST_TRANSACTION, key, id, request, fingerprint ->
+				postRefund(user, id, request, key, fingerprint, null));
+	}
+
+	private void postRefund(UUID user, UUID id, Refund request, UUID key, byte[] fingerprint, @Nullable UUID replaces) {
+		postings.lockExpense(request.expenseId());
+		var asset = lockAsset(user, request.accountId(), request.effectiveDate());
+		postings.refund(id, asset, request, key, fingerprint, replaces);
+	}
+
+	@Transactional
 	public Result correct(UUID original, UUID key, Correction request) {
 		var user = owner.requireId();
 		var id = UUID.randomUUID();
@@ -74,6 +89,9 @@ class AccountService {
 			}
 			var inverse = request.action() == Correction.Action.REVERSE ? id : UUID.randomUUID();
 			postings.reverse(original, inverse, id, request, key, fingerprint);
+			if (request.refund() != null) {
+				postRefund(user, id, request.refund(), key, fingerprint, original);
+			}
 			if (request.posting() != null) {
 				var body = request.posting();
 				var asset = lockAsset(user, body.accountId(), body.effectiveDate());

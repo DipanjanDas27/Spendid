@@ -172,6 +172,8 @@ Support nested categories and exact amount splits on income and expense lines. A
 
 Post confirmed manual transactions immediately. Keep imports in review and defer pending bank authorizations. Require one balanced journal per posted transaction. Reverse an error once in full on its original effective date, preserving the current audit timestamp. Link any replacement atomically. This restates historical totals. Record real full or partial merchant refunds as linked movements on receipt, reducing the original expense categories up to their remaining amounts. Defer disputed chargebacks.
 
+**Owner decision, 2026-12-26.** Before reversing or replacing an expense with active merchant refunds, reverse those refund records first. Correct the expense and re-enter valid refunds against the replacement. Do not automatically carry refunds forward. This preserves explicit audit links but requires extra steps, and totals temporarily exclude the reversed refunds.
+
 ### ADR-019: Retries and integrity
 
 Use owner UUIDs and same-owner composite references. Retain operation keys with the financial history, scoped by owner and operation. Return the original result for identical retries and HTTP 409 for changed input. Serialize competing updates to affected records and check balancing at commit in PostgreSQL as well as in the service.

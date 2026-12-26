@@ -199,7 +199,7 @@ This is a conceptual diagram. It does not define every physical foreign key or o
 
 ## 5. Transaction lifecycle
 
-Only posted transactions enter the core ledger. Stage imports and plans separately. A confirmed operation creates one canonical transaction and one balanced journal in a single commit. A correction appends one full inverse at the original effective date and an optional linked replacement atomically. Derive reversal status from the link while retaining both entries in balances. A real refund has its own effective date and linked expense adjustment (ADR-018).
+Only posted transactions enter the core ledger. Stage imports and plans separately. A confirmed operation creates one canonical transaction and one balanced journal in a single commit. A correction appends one full inverse at the original effective date and an optional linked replacement atomically. Derive reversal status from the link while retaining both entries in balances. A real refund has its own effective date and linked expense adjustment (ADR-018). Reverse active refund records before correcting the expense, then re-enter valid refunds against the replacement.
 
 ## 6. Accounting examples
 

@@ -73,3 +73,46 @@ To correct an entry in one request, supply a reason and exactly one complete rep
 The service locks the owner's original transaction. It preserves that record and appends a linked inverse on its original effective date, swapping each debit and credit and retaining categories, payee and accounts. The reason, authenticated actor and new recording time remain in the audit history. An opening replacement retains its opening date and account. Other replacements use the submitted effective date and normal posting checks. Any failure rolls back the inverse, replacement and receipt together.
 
 HTTP 201 returns the inverse ID for REVERSE or the replacement ID for REPLACE. Retry with the same key, target and body to recover that ID. A changed request under the same key, a second reversal or reversing an inverse returns 409. For a subsequent correction, target the replacement ID. Another owner's target returns 404.
+
+## Full and partial merchant refunds
+
+POST to `/api/refunds` with the same CSRF and idempotency headers. Each request confirms one actual receipt. Supply the original expense ID, receiving bank or cash account, receipt date and exact split amounts. For example, a merchant returning INR 200 against groceries could be recorded as follows.
+
+```json
+{
+  "expenseId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  "accountId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+  "effectiveDate": "2025-02-01",
+  "currency": "INR",
+  "amount": "200.00",
+  "splits": [
+    {"categoryId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc", "amount": "200.00"}
+  ]
+}
+```
+
+Use the full outstanding category amounts for a complete refund. For partial receipts specify exactly which categories were refunded. Omit categoryId for originally uncategorized amounts. The original payee is retained. Archived categories remain eligible. The receipt cannot predate the purchase or the receiving account. Each refund debits the receiving asset and credits General Expense on the receipt date. This reduces net expenses without adding income.
+
+The expense lock serializes competing refunds and corrections. PostgreSQL validates the owner, source, date, journal and remaining amount per category at commit. HTTP 201 returns the refund ID. Reuse the key to retry the same receipt. An exhausted category or reversed original returns 409.
+
+Use the corrections endpoint with REVERSE to undo an incorrect refund record, or REPLACE with a complete `refund` body to correct one. Before correcting a purchase, reverse all active refund records, correct the expense, then re-enter valid refunds against its replacement using fresh keys. Reversing a record corrects the ledger only. It never initiates a payment.
+
+## History and cash flow
+
+All reads use the authenticated owner. Both list endpoints accept optional inclusive `from` and `to` effective dates (YYYY-MM-DD) and an optional `accountId`, including archived accounts. Omit dates for all posted history. Invalid ranges return 400. Unknown or inaccessible accounts return 404.
+
+- `GET /api/transactions?limit=50&offset=0` returns `items` and `hasMore`. Limit is 1–100 and offset starts at zero. Optional exact filters include `kind`, `categoryId` and `payeeId`. Newest effective dates come first, then newest recording times, then UUID. Each matching transaction includes its full journal, even when only one line matched. Page boundaries can shift if new transactions are posted between requests.
+- `GET /api/transactions/{id}` returns one history item or 404. History retains openings, original transactions, refunds, reversals and replacements. The amount is the total of one side of the journal. Account IDs and category IDs on the lines identify the affected assets and splits. The links `refundOf`, `reversalOf`, `reversedBy`, `replaces` and `replacedBy` trace changes without editing history.
+- `GET /api/cash-flow?from=2025-01-01&to=2025-01-31` reports INR decimal strings. The query counts asset legs once, excluding openings and both members of each canceled pair. Replacements count on their own effective dates.
+
+| Field | Current Phase 5 meaning |
+|---|---|
+| income | External income received |
+| refunds | Merchant refunds received during the period |
+| inflow | Income plus refunds |
+| outflow | Gross expense payments |
+| expenses | Outflow less refunds, possibly negative when a purchase was made earlier |
+| netCashFlow | External inflow less external outflow |
+| transfersIn, transfersOut | Separate internal movements. Consolidated totals match. For one account add incoming transfers and subtract outgoing transfers from net cash flow to obtain movement excluding openings. |
+
+Extend the external-flow classifications when shared events and loans introduce new posting kinds. Their cash movements and income or expense effects can differ.

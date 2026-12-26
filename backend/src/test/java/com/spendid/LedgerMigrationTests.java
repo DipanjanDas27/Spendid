@@ -325,4 +325,28 @@ class LedgerMigrationTests {
 					.containsExactlyInAnyOrder("committed", "23505");
 		}
 	}
+
+	private void refund(UUID original, String amount, UUID category) {
+		var id = randomUUID();
+		db.update("""
+				insert into financial_transactions(id,user_id,actor_id,kind,effective_date,description,
+					idempotency_key,request_fingerprint,refund_of)
+				values (?,?,?,'REFUND',date '2025-01-02','refund',?,decode(repeat('ab',32),'hex'),?)
+				""", id, owner, owner, randomUUID(), original);
+		journal(id);
+		line(id,1,bank,amount,"0",null);
+		line(id,2,expense,"0",amount,category);
+	}
+
+	@Test
+	void postgresEnforcesRefundSourceAndRemainingCategoryAmounts() {
+		var original = post("EXPENSE",expense,bank,"10");
+		var other = post("INCOME",bank,income,"10");
+		rejected("23514", () -> refund(other,"1",null));
+		rejected("23514", () -> refund(original,"1",food));
+		tx.executeWithoutResult(status -> refund(original,"6",null));
+		rejected("23514", () -> pair(header("REVERSAL",randomUUID(),original,null),bank,expense,"10"));
+		rejected("23514", () -> refund(original,"4.01",null));
+		tx.executeWithoutResult(status -> refund(original,"4",null));
+	}
 }
