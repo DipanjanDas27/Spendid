@@ -98,11 +98,12 @@ class LedgerMigrationTests {
 
 	// Assert database rejection, including failures raised only at commit.
 	private static String sqlState(Throwable failure) {
-		while (failure != null && !(failure instanceof SQLException)) {
-			failure = failure.getCause();
+		for (var cause = failure; cause != null; cause = cause.getCause()) {
+			if (cause instanceof SQLException sql) {
+				return sql.getSQLState();
+			}
 		}
-		assertThat(failure).isInstanceOf(SQLException.class);
-		return ((SQLException) failure).getSQLState();
+		throw new AssertionError("Expected a database rejection", failure);
 	}
 
 	private void rejected(String state, Runnable action) {

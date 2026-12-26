@@ -11,6 +11,8 @@ public class PostgresTestConfiguration {
 	@Bean
 	@ServiceConnection
 	PostgreSQLContainer postgres() {
-		return new PostgreSQLContainer("postgres:18-alpine").withDatabaseName("spendid_test");
+		var container = new PostgreSQLContainer("postgres:18-alpine");
+		container.withDatabaseName("spendid_test");
+		return container;
 	}
 }

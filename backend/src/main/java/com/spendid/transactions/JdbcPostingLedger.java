@@ -3,6 +3,7 @@ package com.spendid.transactions;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.HashMap;
+import java.util.List;
 import java.util.UUID;
 
 import com.spendid.identity.api.CurrentOwner;
@@ -37,7 +38,7 @@ class JdbcPostingLedger implements PostingLedger {
 		var kind = request.kind().name();
 		var total = amount(request.amount());
 		var amounts = request.splits().stream().map(split -> amount(split.amount())).toList();
-		if (total.compareTo(amounts.stream().reduce(BigDecimal.ZERO, BigDecimal::add)) != 0) {
+		if (total.compareTo(sum(amounts)) != 0) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Splits must equal the transaction amount");
 		}
 		if (request.payeeId() != null) {
@@ -150,7 +151,7 @@ class JdbcPostingLedger implements PostingLedger {
 		var expense = request.expenseId();
 		var total = amount(request.amount());
 		var amounts = request.splits().stream().map(split -> amount(split.amount())).toList();
-		if (total.compareTo(amounts.stream().reduce(BigDecimal.ZERO, BigDecimal::add)) != 0) {
+		if (total.compareTo(sum(amounts)) != 0) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Refund splits must equal the amount received");
 		}
 		// Read after the expense lock so a concurrent refund is visible. Include archived categories.
@@ -204,6 +205,14 @@ class JdbcPostingLedger implements PostingLedger {
 		if (!results.getFirst()) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Inactive or incompatible classification");
 		}
+	}
+
+	private static BigDecimal sum(List<BigDecimal> amounts) {
+		var total = BigDecimal.ZERO;
+		for (var amount : amounts) {
+			total = total.add(amount);
+		}
+		return total;
 	}
 
 	private static BigDecimal amount(JsonNode value) {

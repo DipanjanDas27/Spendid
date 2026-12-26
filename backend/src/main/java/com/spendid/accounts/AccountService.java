@@ -172,7 +172,10 @@ class AccountService {
 	@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 	public Overview list() {
 		var accounts = load(null);
-		var total = accounts.stream().map(a -> new BigDecimal(a.balance())).reduce(BigDecimal.ZERO, BigDecimal::add);
+		var total = BigDecimal.ZERO;
+		for (var account : accounts) {
+			total = total.add(new BigDecimal(account.balance()));
+		}
 		return new Overview(accounts, "INR", total.setScale(2).toPlainString());
 	}
 

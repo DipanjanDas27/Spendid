@@ -73,7 +73,7 @@ class TransactionReadController {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid date range");
 		}
 		UUID asset = account == null ? null : ids.entrySet().stream().filter(e -> account.equals(e.getValue()))
-				.map(Map.Entry::getKey).findFirst().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+				.map(entry -> entry.getKey()).findFirst().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 		return new Scope(from, to, asset);
 	}
 }
