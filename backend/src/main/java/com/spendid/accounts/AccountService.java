@@ -10,6 +10,7 @@ import com.spendid.accounts.AccountModels.Account;
 import com.spendid.accounts.AccountModels.Create;
 import com.spendid.accounts.AccountModels.Overview;
 import com.spendid.accounts.AccountModels.Update;
+import com.spendid.accounts.api.PostingAccounts;
 import com.spendid.identity.api.CurrentOwner;
 import com.spendid.operations.api.CommandLog;
 import com.spendid.operations.api.CommandLog.Operation;
@@ -30,7 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
-class AccountService {
+class AccountService implements PostingAccounts {
 	private static final Pattern INR = Pattern.compile("[0-9]{1,15}([.][0-9]{1,2})?");
 	private final CurrentOwner owner;
 	private final JdbcTemplate db;
@@ -115,6 +116,12 @@ class AccountService {
 		var first = lockAsset(user, sourceFirst ? source : destination, request.effectiveDate());
 		var second = lockAsset(user, sourceFirst ? destination : source, request.effectiveDate());
 		postings.transfer(id, sourceFirst ? first : second, sourceFirst ? second : first, request, key, fingerprint, replaces);
+	}
+
+	@Override
+	@Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+	public UUID lockAsset(UUID account, LocalDate date) {
+		return lockAsset(owner.requireId(), account, date);
 	}
 
 	private UUID lockAsset(UUID user, UUID account, LocalDate date) {

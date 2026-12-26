@@ -95,6 +95,10 @@ Participants may be external people. If linking to application users is later su
 
 ### 5.3 `event_expenses`
 
+V9 stores user_id, payer_id, effective_date, description, amount, method and posting_xid alongside the fields below. Composite foreign keys constrain the payer and allocations to the same owner and event. Linked EVENT_EXPENSE transactions share their expense ID and posting transaction. The owner chart adds EVENT_RECEIVABLE and EVENT_PAYABLE as needed. Deferred checks reconcile allocations, the owner share and the exact journal. Event expenses and allocations are append-only.
+
+The event_expense_reversals table stores one reversal per expense with owner, event, reason, creation time and a matching journal reversal when applicable. Exclude canceled expenses from obligations by checking this link. See ADR-021.
+
 - `id UUID PRIMARY KEY`
 - `event_id UUID NOT NULL`
 - `financial_transaction_id UUID NULL`
@@ -105,12 +109,12 @@ A financial transaction should not be attached twice as the same event expense. 
 ### 5.4 `event_expense_allocations`
 
 - `id UUID PRIMARY KEY`
-- `event_expense_id UUID NOT NULL`
+- `expense_id UUID NOT NULL`
 - `participant_id UUID NOT NULL`
 - `allocated_amount inr_amount NOT NULL CHECK (allocated_amount >= 0)`
 - `created_at TIMESTAMPTZ NOT NULL`
 
-Use unique `(event_expense_id, participant_id)` unless multiple allocation components per participant are explicitly required.
+V9 enforces unique `(user_id, event_id, expense_id, participant_id)`.
 
 Allocation totals must reconcile with the event expense amount. This is a cross-row invariant and cannot be enforced by a simple row-level `CHECK`; enforce it in the posting workflow and with a deferred database trigger or equivalent robust mechanism. Use the INR split policy in ADR-021.
 

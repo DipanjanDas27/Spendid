@@ -8,6 +8,7 @@ import java.util.UUID;
 
 import com.spendid.identity.api.CurrentOwner;
 import com.spendid.transactions.api.Correction;
+import com.spendid.transactions.api.EventLedger;
 import com.spendid.transactions.api.ManualPosting;
 import com.spendid.transactions.api.Refund;
 import com.spendid.transactions.api.Transfer;
@@ -22,7 +23,7 @@ import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.JsonNode;
 
 @Service
-class JdbcPostingLedger implements PostingLedger {
+class JdbcPostingLedger implements PostingLedger, EventLedger {
 	private final JdbcTemplate db;
 	private final CurrentOwner owner;
 
@@ -94,22 +95,10 @@ class JdbcPostingLedger implements PostingLedger {
 				&& kinds.getFirst().equals("OPENING") != (request.openingBalance() != null)) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Opening corrections must preserve the account");
 		}
-		db.update("""
-				insert into financial_transactions(id,user_id,actor_id,kind,effective_date,description,
-					idempotency_key,request_fingerprint,reversal_of,payee_id)
-				select ?,user_id,user_id,'REVERSAL',effective_date,?,?,?,id,payee_id
-				from financial_transactions where user_id=? and id=?
-				""", inverse, request.reason().strip(), key, fingerprint, user, original);
-		db.update("insert into journal_entries(id,user_id) values (?,?)", inverse, user);
-		int copied = db.update("""
-				insert into journal_lines(id,user_id,journal_entry_id,line_number,ledger_account_id,
-					category_id,debit_amount,credit_amount)
-				select gen_random_uuid(),user_id,?,line_number,ledger_account_id,category_id,credit_amount,debit_amount
-				from journal_lines where user_id=? and journal_entry_id=?
-				""", inverse, user, original);
-		if (copied < 2) {
-			throw new IllegalStateException("Incomplete original journal");
+		if (kinds.getFirst().equals("EVENT_EXPENSE")) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "Reverse the expense through its event");
 		}
+		copyInverse(user, original, inverse, request.reason(), key, fingerprint);
 		if (request.openingBalance() != null) {
 			var total = amount(request.openingBalance());
 			// Account creation has its own key scope. Use the inverse UUID for the new opening.
@@ -127,6 +116,32 @@ class JdbcPostingLedger implements PostingLedger {
 						case when debit_amount > 0 then ? else 0 end, case when credit_amount > 0 then ? else 0 end
 					from journal_lines where user_id=? and journal_entry_id=?
 					""", result, total, total, user, original);
+		}
+	}
+
+	@Override
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void reverseEvent(UUID original, UUID inverse, String reason, byte[] fingerprint) {
+		// Event commands have a separate retry scope from personal reversals.
+		copyInverse(owner.requireId(), original, inverse, reason, inverse, fingerprint);
+	}
+
+	private void copyInverse(UUID user, UUID original, UUID inverse, String reason, UUID key, byte[] fingerprint) {
+		db.update("""
+				insert into financial_transactions(id,user_id,actor_id,kind,effective_date,description,
+					idempotency_key,request_fingerprint,reversal_of,payee_id)
+				select ?,user_id,user_id,'REVERSAL',effective_date,?,?,?,id,payee_id
+				from financial_transactions where user_id=? and id=?
+				""", inverse, reason.strip(), key, fingerprint, user, original);
+		db.update("insert into journal_entries(id,user_id) values (?,?)", inverse, user);
+		int copied = db.update("""
+				insert into journal_lines(id,user_id,journal_entry_id,line_number,ledger_account_id,
+					category_id,debit_amount,credit_amount)
+				select gen_random_uuid(),user_id,?,line_number,ledger_account_id,category_id,credit_amount,debit_amount
+				from journal_lines where user_id=? and journal_entry_id=?
+				""", inverse, user, original);
+		if (copied < 2) {
+			throw new IllegalStateException("Incomplete original journal");
 		}
 	}
 
@@ -185,6 +200,46 @@ class JdbcPostingLedger implements PostingLedger {
 		for (int i = 0; i < amounts.size(); i++) {
 			line(user, id, i + 2, general, request.splits().get(i).categoryId(), false, amounts.get(i));
 		}
+	}
+
+	@Override
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void postEvent(Payment payment, UUID key, byte[] fingerprint) {
+		var user = owner.requireId();
+		var share = payment.ownerShare();
+		var others = payment.total().subtract(share);
+		boolean paid = payment.payingAsset() != null;
+		if (payment.total().signum() <= 0 || share.signum() < 0 || others.signum() < 0
+				|| (!paid && share.signum() == 0)) {
+			throw new IllegalArgumentException("Invalid event journal");
+		}
+		if (payment.categoryId() != null) {
+			requireActive("select is_active and kind='EXPENSE' from categories where user_id=? and id=? for share",
+					user, payment.categoryId());
+		}
+		var id = payment.id();
+		startJournal(id, user, "EVENT_EXPENSE", payment.date(), payment.description(), null, key, fingerprint, null);
+		int number = 1;
+		if (share.signum() > 0) {
+			line(user, id, number++, systemAccount(user, "GENERAL_EXPENSE"), payment.categoryId(), true, share);
+		}
+		if (paid && others.signum() > 0) {
+			line(user, id, number++, systemAccount(user, "EVENT_RECEIVABLE"), null, true, others);
+		}
+		if (payment.payingAsset() != null) {
+			line(user, id, number, payment.payingAsset(), null, false, payment.total());
+		} else {
+			line(user, id, number, systemAccount(user, "EVENT_PAYABLE"), null, false, share);
+		}
+	}
+
+	private UUID systemAccount(UUID user, String kind) {
+		// A participant can owe money before creating their first bank or cash account.
+		db.update("""
+				insert into ledger_accounts(id,user_id,code,kind) values (gen_random_uuid(),?,?,?)
+				on conflict do nothing
+				""", user, kind, kind);
+		return db.queryForObject("select id from ledger_accounts where user_id=? and kind=?", UUID.class, user, kind);
 	}
 
 	private void startJournal(UUID id, UUID user, String kind, LocalDate date, @Nullable String description,

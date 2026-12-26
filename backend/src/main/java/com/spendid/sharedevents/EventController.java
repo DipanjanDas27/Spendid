@@ -5,6 +5,7 @@ import java.util.UUID;
 
 import com.spendid.operations.api.CommandLog.Result;
 import com.spendid.sharedevents.EventModels.AddParticipant;
+import com.spendid.sharedevents.EventModels.Balances;
 import com.spendid.sharedevents.EventModels.Create;
 import com.spendid.sharedevents.EventModels.Event;
 import com.spendid.sharedevents.EventModels.Split;
@@ -48,5 +49,10 @@ class EventController {
 	@PostMapping("/{id}/split-preview")
 	Split preview(@PathVariable UUID id, @Valid @RequestBody SplitRequest request) {
 		return events.preview(id, request);
+	}
+
+	@GetMapping("/{id}/balances")
+	Balances balances(@PathVariable UUID id) {
+		return events.balances(id);
 	}
 }

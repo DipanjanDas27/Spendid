@@ -186,6 +186,8 @@ Revised by the owner on 2026-12-25. Open Google OpenID Connect sign-in automatic
 
 Owner-only visibility with named participants who need no login. Support equal, custom amount and percentage splits. Allocate leftover paise by largest fractional remainder, breaking ties by stable participant order. One payer and one event per payment. Use owner-level event receivable and payable accounts with participant details in the event module. Track third-party payments in the event, posting only the owner's expense and payable when applicable. No owner ledger entry for third-party-only activity. Track paid contributions and partial settlements against existing obligations. Allow explicit settlement allocations across obligations for the same pair and event. Reject overpayments. Defer advance pools, multiple payers per payment, event refunds and cross-event splits.
 
+**Owner decision, 2026-12-26.** Before settlements, reverse a shared expense in full through the event. Cancel every allocation and reverse any linked owner journal atomically. Retain the original history and re-enter the corrected expense separately. Standalone personal corrections cannot change an event journal.
+
 ### ADR-022: Loans
 
 Link each loan to its originating transaction. Record manually entered interest separately when paid or received. Support optional scheduled installments, due dates and partial payments. Apply each payment to one loan with explicit principal and interest amounts. Defer automated interest, fees, penalties, forgiveness and write-offs.

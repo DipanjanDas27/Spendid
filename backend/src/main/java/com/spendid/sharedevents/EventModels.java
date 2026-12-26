@@ -37,4 +37,20 @@ final class EventModels {
 	record Allocation(UUID participantId, String amount) {}
 
 	record Split(String currency, String amount, Method method, List<Allocation> allocations) {}
+
+	record RecordExpense(@NotNull UUID payerId, @Nullable UUID accountId, @Nullable UUID categoryId,
+			@NotNull LocalDate effectiveDate, @NotBlank String description, @NotNull @Valid SplitRequest split) {}
+
+	record ReverseExpense(@NotBlank String reason) {}
+
+	record Expense(UUID id, UUID payerId, LocalDate effectiveDate, String description,
+			@Nullable UUID transactionId, @Nullable UUID reversedBy, @Nullable String reversalReason, Split split) {}
+
+	record ParticipantBalance(UUID participantId, String name, String paid, String share,
+			String owedToParticipant, String owedByParticipant, String netBalance) {}
+
+	record Debt(UUID debtorId, UUID creditorId, String amount) {}
+
+	record Balances(String currency, String totalExpenses, List<ParticipantBalance> participants,
+			List<Debt> debts) {}
 }

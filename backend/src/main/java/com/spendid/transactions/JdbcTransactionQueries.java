@@ -91,10 +91,17 @@ class JdbcTransactionQueries implements TransactionQueries {
 
 	@Override
 	public CashFlow cashFlow(Scope scope) {
-		// Only asset legs count. Omit both sides of a correction, including from gross flows.
+		// Cash uses asset legs, while personal expense uses only expense debits.
 		return db.queryForObject("""
 				select coalesce(sum(l.debit_amount) filter(where t.kind='INCOME'),0) income,
-				       coalesce(sum(l.credit_amount) filter(where t.kind='EXPENSE'),0) spent,
+				       coalesce(sum(l.credit_amount) filter(where t.kind in ('EXPENSE','EVENT_EXPENSE')
+				           and a.kind in ('BANK','CASH')),0) spent,
+				       coalesce(sum(l.credit_amount) filter(where t.kind='EVENT_EXPENSE'
+				           and a.kind in ('BANK','CASH')),0) event_payments,
+				       coalesce(sum(l.debit_amount) filter(where t.kind='EVENT_EXPENSE'
+				           and a.kind='GENERAL_EXPENSE'),0) event_share,
+				       coalesce(sum(l.debit_amount) filter(where a.kind='GENERAL_EXPENSE'
+				           and t.kind in ('EXPENSE','EVENT_EXPENSE')),0) personal,
 				       coalesce(sum(l.debit_amount) filter(where t.kind='REFUND'),0) refunds,
 				       coalesce(sum(l.debit_amount) filter(where t.kind='TRANSFER'),0) incoming,
 				       coalesce(sum(l.credit_amount) filter(where t.kind='TRANSFER'),0) outgoing
@@ -102,8 +109,11 @@ class JdbcTransactionQueries implements TransactionQueries {
 				join journal_lines l on (l.user_id,l.journal_entry_id)=(t.user_id,t.id)
 				join ledger_accounts a on (a.user_id,a.id)=(l.user_id,l.ledger_account_id)
 				""" + PERIOD + """
-				  and a.kind in ('BANK','CASH') and (cast(:asset as uuid) is null or l.ledger_account_id=:asset)
-				  and t.kind in ('INCOME','EXPENSE','REFUND','TRANSFER')
+				  and (cast(:asset as uuid) is null or exists (
+				      select from journal_lines x where x.user_id=t.user_id and x.journal_entry_id=t.id
+				      and x.ledger_account_id=:asset))
+				  and (t.kind<>'TRANSFER' or cast(:asset as uuid) is null or l.ledger_account_id=:asset)
+				  and t.kind in ('INCOME','EXPENSE','REFUND','TRANSFER','EVENT_EXPENSE')
 				  and not exists (select from financial_transactions r where r.user_id=t.user_id and r.reversal_of=t.id)
 				""", parameters(scope), (rs, row) -> {
 			var income = rs.getBigDecimal("income");
@@ -111,8 +121,9 @@ class JdbcTransactionQueries implements TransactionQueries {
 			var refunds = rs.getBigDecimal("refunds");
 			var inflow = income.add(refunds);
 			return new CashFlow("INR", money(inflow), money(spent), money(inflow.subtract(spent)),
-					money(income), money(spent.subtract(refunds)), money(refunds),
-					money(rs.getBigDecimal("incoming")), money(rs.getBigDecimal("outgoing")));
+					money(income), money(rs.getBigDecimal("personal").subtract(refunds)), money(refunds),
+					money(rs.getBigDecimal("incoming")), money(rs.getBigDecimal("outgoing")),
+					money(rs.getBigDecimal("event_payments")), money(rs.getBigDecimal("event_share")));
 		});
 	}
 

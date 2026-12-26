@@ -201,6 +201,8 @@ This is a conceptual diagram. It does not define every physical foreign key or o
 
 Only posted transactions enter the core ledger. Stage imports and plans separately. A confirmed operation creates one canonical transaction and one balanced journal in a single commit. A correction appends one full inverse at the original effective date and an optional linked replacement atomically. Derive reversal status from the link while retaining both entries in balances. A real refund has its own effective date and linked expense adjustment (ADR-018). Reverse active refund records before correcting the expense, then re-enter valid refunds against the replacement.
 
+For shared expenses, an event reversal cancels every allocation together and reverses the linked journal when present. Preserve all records for audit. Re-enter corrected expenses separately (ADR-021).
+
 ## 6. Accounting examples
 
 ### 6.1 Income

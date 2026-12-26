@@ -10,6 +10,7 @@ import com.spendid.operations.api.CommandLog;
 import com.spendid.operations.api.CommandLog.Operation;
 import com.spendid.operations.api.CommandLog.Result;
 import com.spendid.sharedevents.EventModels.AddParticipant;
+import com.spendid.sharedevents.EventModels.Balances;
 import com.spendid.sharedevents.EventModels.Create;
 import com.spendid.sharedevents.EventModels.Event;
 import com.spendid.sharedevents.EventModels.Participant;
@@ -19,6 +20,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -103,5 +105,26 @@ class EventService {
 			}
 			return events;
 		}, owner.requireId(), id, id);
+	}
+
+	@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+	public Balances balances(UUID id) {
+		var balances = new EventBalances(get(id).participants());
+		// Sum each payer's allocations, including their own, to count each payment exactly once.
+		db.query("""
+				select e.payer_id,a.participant_id,sum(a.allocated_amount) amount
+				from event_expenses e
+				join event_expense_allocations a on (a.user_id,a.event_id,a.expense_id)=(e.user_id,e.event_id,e.id)
+				join event_participants p on (p.user_id,p.event_id,p.id)=(e.user_id,e.event_id,e.payer_id)
+				join event_participants d on (d.user_id,d.event_id,d.id)=(a.user_id,a.event_id,a.participant_id)
+				where e.user_id=? and e.event_id=? and not exists (
+				    select from event_expense_reversals r where r.user_id=e.user_id and r.expense_id=e.id)
+				group by e.payer_id,a.participant_id,p.position,d.position
+				order by d.position,p.position
+				""", rs -> {
+			balances.add(rs.getObject("payer_id", UUID.class), rs.getObject("participant_id", UUID.class),
+					rs.getBigDecimal("amount"));
+		}, owner.requireId(), id);
+		return balances.result();
 	}
 }
