@@ -69,6 +69,8 @@ ADR-021 requires a payer and an event amount. Require a linked owner transaction
 
 ### 5.1 `shared_events`
 
+V8 implements event setup. Status starts at OPEN. The unique (user_id, id) pair scopes participant references.
+
 - `id UUID PRIMARY KEY`
 - `user_id UUID NOT NULL REFERENCES users(id)`
 - `name VARCHAR(200) NOT NULL`
@@ -79,6 +81,8 @@ ADR-021 requires a payer and an event amount. Require a linked owner transaction
 - `updated_at TIMESTAMPTZ NOT NULL`
 
 ### 5.2 `event_participants`
+
+V8 also requires user_id and position. The composite foreign key (user_id, event_id) enforces event ownership. Position is unique per event, with zero reserved for OWNER and positive positions for EXTERNAL participants. The unique (user_id, event_id, id) tuple supports future allocation references.
 
 - `id UUID PRIMARY KEY`
 - `event_id UUID NOT NULL`

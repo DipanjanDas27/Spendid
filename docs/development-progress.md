@@ -1,7 +1,7 @@
 # Spendid — Development Progress
 
 **Last updated:** 2026-12-26<br>
-**Current phase:** Phase 5 backend verified. Phase 6 shared events is next. Live Google consent and callback deferred until project completion.<br>
+**Current phase:** Phase 6 underway. Private event setup, participants and split previews verified. Live Google consent and callback deferred until project completion.<br>
 **Current working preference:** Focus on backend work. Leave frontend changes and testing for the later UI phase. Run checks affected by the current change and expand coverage when shared behavior changes.
 **Priority:** Complete the application efficiently. Learning sessions are deferred.  
 **Baseline inspected:** `main` at `f01577110a07eccf02306825eb47e538d075cfdb` (before this documentation consolidation).
@@ -20,7 +20,7 @@ This is the live implementation checkpoint. It is not a replacement for the requ
 | Database | Verified locally | infra/docker-compose.yml uses PostgreSQL 18 with persistent storage |
 | Backend configuration | Verified locally | application.yml has datasource, Flyway and Hibernate validation settings |
 | Frontend | Scaffolded | Google sign-in and logout screen with same-origin API proxy |
-| Database migrations | Implemented | Flyway V1 core ledger, V2 posting constraints, V3 identity, V4 login grants, V5 payees and command receipts, V6 manual postings and V7 merchant refunds, tested on disposable PostgreSQL 18 |
+| Database migrations | Implemented | Flyway V1 core ledger, V2 posting constraints, V3 identity, V4 login grants, V5 payees and command receipts, V6 manual postings, V7 merchant refunds and V8 shared events, tested on disposable PostgreSQL 18 |
 | Services and API | Identity, accounts, catalog, posting, refunds and transaction queries implemented | Open Google sign-in, access and refresh JWTs, revocation and owner resolution. [Account balances, opening postings, categories and payees](phase-4-accounts.md). |
 | Tests | Backend suite | PostgreSQL ledger integrity, rollback, concurrency, architecture and HTTP smoke tests |
 | CI/CD, production deployment | Not implemented | No workflow/deployment setup in inspected tree |
@@ -53,7 +53,7 @@ Flyway applies pending versions at application startup. The integration suite ru
 | 3 | Identity, ownership and authentication | Local OIDC flow passed. Live Google authorization reached sign-in. User consent and code exchange unverified. |
 | 4 | Accounts, categories and basic metadata | Verified on isolated PostgreSQL 18 with authenticated HTTP requests |
 | 5 | Transactions, ledger, transfers, corrections and cash-flow queries | Verified on PostgreSQL 18. [Posting, corrections, refunds, history and cash flow](phase-5-transactions.md). |
-| 6 | Shared-event accounting | Pending; approved contribution/collection, allocation and settlement semantics tested |
+| 6 | Shared-event accounting | [Event setup, participants and split previews](phase-6-shared-events.md) verified. Expense posting, contributions and settlements pending. |
 | 7 | Lending and borrowing | Pending; correct receivable/liability, principal/interest and settlement behavior |
 | 8 | Virtual funds and category budgets | Pending; allocation versus spending rules and alerts verified |
 | 9 | Statement imports and duplicate review | Pending; provenance, matching, confirmation and safe retry tested |
@@ -105,6 +105,10 @@ Build in small increments and adjust sequencing when justified. Test and secure 
 - 2026-12-26: Phase 5 full and partial merchant refunds implemented on main after 4c88819. ADR-018 requires reversing active refunds before correcting the expense and re-entering valid receipts. V7 and POST /api/refunds tested on disposable PostgreSQL 18. After a class-loading failure on incremental verification, clean verify passed all 50 backend tests including category limits, simultaneous full refunds, retries, owner isolation and refund corrections. Persistent database and frontend untouched. Grouped with the history and cash-flow work below.
 
 - 2026-12-26: Phase 5 complete on main following 4c88819. Added owner-scoped transaction history, detail and cash-flow reads alongside V7 merchant refunds. Backend Maven clean verify passed all 52 tests on disposable PostgreSQL 18. Checked split pagination, filters, private and archived accounts, date boundaries, cross-period refunds, transfers and restated flows after corrections. No persistent database or frontend changes made during verification. Next review ADR-021 and the shared-event posting matrix for Phase 6, extending transaction queries as new journal kinds are introduced.
+
+- 2026-12-26: Java diagnostics fixes committed as fbdc69c. Started Phase 6 under ADR-021 with V8, private event creation, ordered participant rosters and owner-scoped reads. Backend clean verify passed 55 tests on disposable PostgreSQL 18 including three event tests covering retries, concurrent additions, isolation, database ownership and no ledger effects. Persistent database and frontend untouched. Next implement exact equal, custom and percentage allocations with stable largest-remainder tie-breaking, then event postings and settlements.
+
+- 2026-12-26: Implemented ADR-021 equal, custom and percentage split previews with exact paise and stable largest-remainder ordering. Backend clean verify passed all 57 tests on disposable PostgreSQL 18, including five shared-event tests. Confirmed no cash effects, wrong-event rejection, subset selection, tied remainders and precision boundaries. Next implement atomic event expense recording with server-recalculated splits and owner ledger effects. No expense records or obligations are saved by previews.
 
 ## 6. Update format for later sessions
 
