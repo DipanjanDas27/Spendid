@@ -15,6 +15,8 @@ import com.spendid.operations.api.CommandLog;
 import com.spendid.operations.api.CommandLog.Operation;
 import com.spendid.operations.api.CommandLog.Result;
 import com.spendid.transactions.api.AccountLedger;
+import com.spendid.transactions.api.ManualPosting;
+import com.spendid.transactions.api.PostingLedger;
 import com.spendid.transactions.api.AccountLedger.Asset;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -30,12 +32,36 @@ class AccountService {
 	private final JdbcTemplate db;
 	private final AccountLedger ledger;
 	private final CommandLog commands;
+	private final PostingLedger postings;
 
-	AccountService(CurrentOwner owner, JdbcTemplate db, AccountLedger ledger, CommandLog commands) {
+	AccountService(CurrentOwner owner, JdbcTemplate db, AccountLedger ledger, CommandLog commands, PostingLedger postings) {
 		this.owner = owner;
 		this.db = db;
 		this.ledger = ledger;
 		this.commands = commands;
+		this.postings = postings;
+	}
+
+	@Transactional
+	public Result post(UUID key, ManualPosting request) {
+		var user = owner.requireId();
+		var id = UUID.randomUUID();
+		return commands.execute(Operation.POST_TRANSACTION, key, id, request, fingerprint -> {
+			var assets = db.query("""
+					select ledger_account_id, opened_on, is_active from financial_accounts
+					where user_id=? and id=? for update
+					""", (rs, row) -> {
+				if (!rs.getBoolean("is_active") || request.effectiveDate().isBefore(rs.getObject("opened_on", LocalDate.class))
+						|| request.effectiveDate().isAfter(owner.today())) {
+					throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Inactive account or invalid posting date");
+				}
+				return rs.getObject("ledger_account_id", UUID.class);
+			}, user, request.accountId());
+			if (assets.isEmpty()) {
+				throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+			}
+			postings.post(id, assets.getFirst(), request, key, fingerprint);
+		});
 	}
 
 	@Transactional

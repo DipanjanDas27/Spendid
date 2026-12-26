@@ -206,4 +206,55 @@ class AccountApiTests {
 		assertThat(count("financial_transactions")).isOne();
 		assertThat(count("ledger_accounts")).isEqualTo(4);
 	}
+
+	private static final String PAYMENT = """
+			{"kind":"EXPENSE","accountId":"%s","effectiveDate":"2025-01-01","currency":"INR",
+			 "amount":"10.01","splits":[{"amount":"10","categoryId":"%s"},{"amount":"0.01"}],"payeeId":"%s"}
+			""";
+
+	@Test
+	void concurrentPaymentAndIncomePostOnceWithExactSplits() throws Exception {
+		var account = create(alice,"accounts",randomUUID(),CASH);
+		var category = create(alice,"categories",randomUUID(),CATEGORY);
+		var payee = create(alice,"payees",randomUUID(),"{\"name\":\"Shop\"}");
+		var body = PAYMENT.formatted(account, category, payee);
+		var key = randomUUID();
+		try (var pool = Executors.newFixedThreadPool(2)) {
+			var one = pool.submit(() -> create(alice,"transactions",key,body));
+			var two = pool.submit(() -> create(alice,"transactions",key,body));
+			var id = one.get(15, TimeUnit.SECONDS);
+			assertThat(two.get(15, TimeUnit.SECONDS)).isEqualTo(id);
+			assertThat(db.queryForObject("""
+					select l.debit_amount from financial_transactions t join journal_lines l
+					on t.id=l.journal_entry_id where t.id=? and t.payee_id=? and l.category_id=?
+					""", String.class, UUID.fromString(id), UUID.fromString(payee), UUID.fromString(category))).isEqualTo("10");
+		}
+		assertThat(count("journal_lines")).isEqualTo(3);
+		assertThat(get(alice,"accounts/"+account).path("balance").asString()).isEqualTo("-10.01");
+		var income = body.replace("EXPENSE","INCOME").replace("\""+category+"\"","null");
+		call(alice,"transactions","POST",key,income,409);
+		create(alice,"transactions",randomUUID(),income);
+		assertThat(get(alice,"accounts/"+account).path("balance").asString()).isEqualTo("0.00");
+		assertThat(count("financial_transactions")).isEqualTo(2);
+	}
+
+	@Test
+	void rejectedPaymentsRollBackReceiptsAndCannotCrossOwners() throws Exception {
+		var account = create(alice,"accounts",randomUUID(),CASH);
+		var category = create(alice,"categories",randomUUID(),CATEGORY);
+		var payee = create(alice,"payees",randomUUID(),"{\"name\":\"Shop\"}");
+		var body = PAYMENT.formatted(account, category, payee);
+		var key = randomUUID();
+		for (var invalid : List.of(body.replace("10.01","10.02"), body.replace("10.01","10.010"),
+				body.replace("\"10.01\"","10.01"), body.replace("EXPENSE","INCOME"),
+				body.replace("2025","2024"), body.replace("2025","2999"))) {
+			call(alice,"transactions","POST",key,invalid,400);
+		}
+		call(bob,"transactions","POST",key,body,404);
+		call(alice,"transactions","POST",key,body.replace(category,create(bob,"categories",randomUUID(),CATEGORY)),404);
+		call(alice,"transactions","POST",key,body.replace(payee,create(bob,"payees",randomUUID(),"{\"name\":\"Other\"}")),404);
+		assertThat(count("command_receipts")).isEqualTo(3);
+		assertThat(count("financial_transactions")).isZero();
+		create(alice,"transactions",key,body);
+	}
 }

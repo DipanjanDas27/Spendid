@@ -1,0 +1,90 @@
+package com.spendid.transactions;
+
+import java.math.BigDecimal;
+import java.util.UUID;
+
+import com.spendid.identity.api.CurrentOwner;
+import com.spendid.transactions.api.ManualPosting;
+import com.spendid.transactions.api.PostingLedger;
+import org.jspecify.annotations.Nullable;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.JsonNode;
+
+@Service
+class JdbcPostingLedger implements PostingLedger {
+	private final JdbcTemplate db;
+	private final CurrentOwner owner;
+
+	JdbcPostingLedger(JdbcTemplate db, CurrentOwner owner) {
+		this.db = db;
+		this.owner = owner;
+	}
+
+	@Override
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void post(UUID id, UUID asset, ManualPosting request, UUID key, byte[] fingerprint) {
+		var user = owner.requireId();
+		var kind = request.kind().name();
+		var total = amount(request.amount());
+		var amounts = request.splits().stream().map(split -> amount(split.amount())).toList();
+		if (total.compareTo(amounts.stream().reduce(BigDecimal.ZERO, BigDecimal::add)) != 0) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Splits must equal the transaction amount");
+		}
+		if (request.payeeId() != null) {
+			requireActive("select is_active from payees where user_id=? and id=? for share", user, request.payeeId());
+		}
+		for (var split : request.splits()) {
+			if (split.categoryId() != null) {
+				requireActive("select is_active and kind=? from categories where user_id=? and id=? for share",
+						kind, user, split.categoryId());
+			}
+		}
+		var general = db.queryForObject("select id from ledger_accounts where user_id=? and kind=?",
+				UUID.class, user, "GENERAL_" + kind);
+		var description = request.description();
+		db.update("""
+				insert into financial_transactions(id,user_id,actor_id,kind,effective_date,description,
+					idempotency_key,request_fingerprint,payee_id) values (?,?,?,?,?,?,?,?,?)
+				""", id, user, user, kind, request.effectiveDate(),
+				description == null || description.isBlank() ? kind : description.strip(), key, fingerprint, request.payeeId());
+		db.update("insert into journal_entries(id,user_id) values (?,?)", id, user);
+		boolean income = request.kind() == ManualPosting.Kind.INCOME;
+		line(user, id, 1, asset, null, income, total);
+		for (int i = 0; i < amounts.size(); i++) {
+			line(user, id, i + 2, general, request.splits().get(i).categoryId(), !income, amounts.get(i));
+		}
+	}
+
+	private void requireActive(String sql, Object... args) {
+		var results = db.queryForList(sql, Boolean.class, args);
+		if (results.isEmpty()) {
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+		}
+		if (!results.getFirst()) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Inactive or incompatible classification");
+		}
+	}
+
+	private static BigDecimal amount(JsonNode value) {
+		if (value.isString() && value.asString().matches("[0-9]{1,15}([.][0-9]{1,2})?")) {
+			var parsed = new BigDecimal(value.asString());
+			if (parsed.signum() > 0) {
+				return parsed;
+			}
+		}
+		throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Expected a positive INR decimal string");
+	}
+
+	private void line(UUID user, UUID id, int number, UUID account, @Nullable UUID category,
+			boolean debit, BigDecimal amount) {
+		db.update("""
+				insert into journal_lines(id,user_id,journal_entry_id,line_number,ledger_account_id,
+					category_id,debit_amount,credit_amount) values (gen_random_uuid(),?,?,?,?,?,?,?)
+				""", user, id, number, account, category, debit ? amount : BigDecimal.ZERO, debit ? BigDecimal.ZERO : amount);
+	}
+}

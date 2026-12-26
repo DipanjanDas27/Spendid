@@ -1,7 +1,7 @@
 # Spendid — Development Progress
 
 **Last updated:** 2026-12-26<br>
-**Current phase:** Phase 4 backend verified. Phase 5 is next. Live Google consent and callback deferred until project completion.<br>
+**Current phase:** Phase 5 underway. Manual income and expense posting verified. Live Google consent and callback deferred until project completion.<br>
 **Current working preference:** Focus on backend work. Leave frontend changes and testing for the later UI phase. Run checks affected by the current change and expand coverage when shared behavior changes.
 **Priority:** Complete the application efficiently. Learning sessions are deferred.  
 **Baseline inspected:** `main` at `f01577110a07eccf02306825eb47e538d075cfdb` (before this documentation consolidation).
@@ -20,8 +20,8 @@ This is the live implementation checkpoint. It is not a replacement for the requ
 | Database | Verified locally | infra/docker-compose.yml uses PostgreSQL 18 with persistent storage |
 | Backend configuration | Verified locally | application.yml has datasource, Flyway and Hibernate validation settings |
 | Frontend | Scaffolded | Google sign-in and logout screen with same-origin API proxy |
-| Database migrations | Implemented | Flyway V1 core ledger, V2 posting constraints, V3 identity, V4 login grants and V5 payees and command receipts, tested on disposable PostgreSQL 18 |
-| Services and API | Identity, accounts and catalog implemented | Open Google sign-in, access and refresh JWTs, revocation and owner resolution. [Account balances, opening postings, categories and payees](phase-4-accounts.md). |
+| Database migrations | Implemented | Flyway V1 core ledger, V2 posting constraints, V3 identity, V4 login grants, V5 payees and command receipts and V6 manual postings, tested on disposable PostgreSQL 18 |
+| Services and API | Identity, accounts, catalog and manual postings implemented | Open Google sign-in, access and refresh JWTs, revocation and owner resolution. [Account balances, opening postings, categories and payees](phase-4-accounts.md). |
 | Tests | Backend suite | PostgreSQL ledger integrity, rollback, concurrency, architecture and HTTP smoke tests |
 | CI/CD, production deployment | Not implemented | No workflow/deployment setup in inspected tree |
 
@@ -52,7 +52,7 @@ Flyway applies pending versions at application startup. The integration suite ru
 | 2 | Finalize core chart of accounts, posting rules, schema, Flyway and integration tests | Database foundation implemented. See verification log. |
 | 3 | Identity, ownership and authentication | Local OIDC flow passed. Live Google authorization reached sign-in. User consent and code exchange unverified. |
 | 4 | Accounts, categories and basic metadata | Verified on isolated PostgreSQL 18 with authenticated HTTP requests |
-| 5 | Transactions, ledger, transfers, corrections and cash-flow queries | Pending; atomic balanced postings, idempotency, audit and concurrency tests |
+| 5 | Transactions, ledger, transfers, corrections and cash-flow queries | In progress. [Income and expense posting](phase-5-transactions.md) verified. Transfers next. |
 | 6 | Shared-event accounting | Pending; approved contribution/collection, allocation and settlement semantics tested |
 | 7 | Lending and borrowing | Pending; correct receivable/liability, principal/interest and settlement behavior |
 | 8 | Virtual funds and category budgets | Pending; allocation versus spending rules and alerts verified |
@@ -95,6 +95,8 @@ Build in small increments and adjust sequencing when justified. Test and secure 
 - 2026-12-26: Started the Google profile on loopback with local credentials. Confirmed Flyway V1–V4 successful in the persistent Compose database. The backend matched the configured client ID and callback, included state and nonce, and Google redirected to sign-in. Anonymous session access returned HTTP 401. No credentials recorded here. Live sign-in requires the account holder and the registered localhost:5173 callback. No frontend work or suite reruns. Next confirm the live callback and JWT issuance with the account holder before closing live verification.
 
 - 2026-12-26: Phase 3 backend committed as 78ae022. Owner deferred live Google login until project completion. Phase 4 implemented owner-scoped accounts, ledger-derived INR balances, atomic opening postings, categories, payees and retry receipts. All 6 AccountApiTests and 3 ModuleBoundaryTests passed. Coverage includes owner isolation, precision, zero and positive openings, concurrent retries and recovery after a forced database failure. Fixed the failure response so it returns 500 without exposing SQL. Used disposable PostgreSQL 18 only. V5 will apply on the next development backend startup. Frontend and unrelated suites untouched. Next implement Phase 5 income and expense postings against the approved matrix.
+
+- 2026-12-26: Phase 5 started on main under ADR-014 and ADR-016 through ADR-019. Implemented manual income and expenses with exact splits, optional payee and atomic command receipts. Backend Maven verify passed all 41 tests on disposable PostgreSQL 18 including concurrent replay, changed payload conflict, ownership checks, date and amount rejection and rollback. Persistent database and frontend untouched. Next implement internal transfers, then corrections, linked refunds and cash-flow queries.
 
 ## 6. Update format for later sessions
 
