@@ -188,6 +188,8 @@ Owner-only visibility with named participants who need no login. Support equal, 
 
 **Owner decision, 2026-12-26.** Before settlements, reverse a shared expense in full through the event. Cancel every allocation and reverse any linked owner journal atomically. Retain the original history and re-enter the corrected expense separately. Standalone personal corrections cannot change an event journal.
 
+**Owner decision, 2026-12-26.** Require explicit reversal of all active payment records linked to an expense before reversing that expense. A payment reversal reopens all its allocations and reverses its linked journal atomically. Re-enter valid payments separately after correcting the bill. No automatic cascading reversals.
+
 ### ADR-022: Loans
 
 Link each loan to its originating transaction. Record manually entered interest separately when paid or received. Support optional scheduled installments, due dates and partial payments. Apply each payment to one loan with explicit principal and interest amounts. Defer automated interest, fees, penalties, forgiveness and write-offs.

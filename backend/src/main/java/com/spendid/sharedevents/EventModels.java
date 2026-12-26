@@ -47,7 +47,7 @@ final class EventModels {
 			@Nullable UUID transactionId, @Nullable UUID reversedBy, @Nullable String reversalReason, Split split) {}
 
 	record ParticipantBalance(UUID participantId, String name, String paid, String share,
-			String owedToParticipant, String owedByParticipant, String netBalance) {}
+			String contributions, String collections, String owedToParticipant, String owedByParticipant, String netBalance) {}
 
 	record Debt(UUID debtorId, UUID creditorId, String amount) {}
 

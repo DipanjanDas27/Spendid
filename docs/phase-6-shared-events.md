@@ -14,7 +14,7 @@ The owner occupies position zero. Concurrent additions serialize on the event ro
 
 ## Accounting boundary
 
-These operations only change event metadata and command receipts. No money moves, no ledger accounts or journals are created, and no balances change. Expense posting is described below. Contributions and settlements remain separate Phase 6 milestones.
+These operations only change event metadata and command receipts. No money moves, no ledger accounts or journals are created, and no balances change. Expense posting is described below. Contributions and collections are recorded against existing obligations as described below.
 
 ## Expense split preview
 
@@ -89,3 +89,48 @@ GET `/api/events/{event}/balances` returns the owner's private event in INR. Mis
 - `debts` groups positive shares by debtor and original payer, using participant IDs from the roster. A payer's own share creates no debt. Reversing an expense removes its shares from the calculation.
 
 For example, if Sam owes Alex INR 700 and Alex owes Sam INR 300, Alex's net balance is INR 400. Both original directions remain visible for later settlement against specific obligations. A zero net balance alone does not mean every obligation has been settled.
+
+## Contributions and collections
+
+POST to `/api/events/{event}/settlements` after a real payment. Use the normal CSRF token and a fresh UUID idempotency key. Record a transfer once. It appears as a contribution for the payer and a collection for the recipient. Advance pools are outside the approved scope.
+
+For example, Sam pays the owner INR 500 in a single transfer covering INR 300 for dinner and INR 200 for a taxi. Replace these IDs with the two participants, the receiving account and the original expenses.
+
+```json
+{
+  "payerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  "payeeId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+  "accountId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+  "effectiveDate": "2025-02-02",
+  "currency": "INR",
+  "amount": "500.00",
+  "allocations": [
+    {"expenseId": "dddddddd-dddd-4ddd-8ddd-dddddddddddd", "amount": "300.00"},
+    {"expenseId": "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", "amount": "200.00"}
+  ]
+}
+```
+
+Amounts must be positive decimal strings. Allocate exactly the transfer amount across distinct active bills in this event for the same debtor and creditor. Payments may cover part or all of each outstanding share. The date must be on or after all selected bills and no later than today. HTTP 409 indicates a conflicting retry or overpayment.
+
+| Payment | Owner account | Debit | Credit |
+|---|---|---|---|
+| Owner collects | Receiving account | Bank or cash | Event receivable |
+| Owner contributes | Paying account | Event payable | Bank or cash |
+| Guest pays guest | Omit accountId | No owner journal | No owner journal |
+
+The event balance view now includes participant contributions and collections and subtracts payments from outstanding debts. Gross bill payments and original expense shares remain unchanged. Cash flow includes eventCollections in inflow and eventContributions in outflow. Neither changes income or personal expenses.
+
+GET the same path to inspect payments, their original allocations and any reversal links. To correct a payment record, POST a reason to `/api/events/{event}/settlements/{id}/reversals` using a new key. The whole payment record is reversed, including its owner journal if present. Both dinner and taxi shares reopen in the example. Reverse every active payment linked to a bill explicitly before reversing the bill. Re-enter valid payments separately. These corrections never send money.
+
+## Settlement summary
+
+GET `/api/events/{event}/settlements/summary` returns the event's current settlement status and outstanding amounts in INR. Unknown or inaccessible events return 404. This read does not close the event or change a balance.
+
+- `totalExpenses` counts the full amount of each active bill once.
+- `totals` shows the original amount owed between participants, the amount settled by active payments, the outstanding difference and the status.
+- `expenses` lists active bills newest first, with their expense ID, creditor ID, description, date, gross amount and totals. Each bill's `obligations` lists debtor IDs and their individual totals in roster order. The payer's own share and zero shares create no obligation.
+
+The summary uses the same four statuses at event and bill level. NO_OBLIGATIONS means no amount was owed, UNPAID means nothing has been paid, PARTIALLY_SETTLED means some amount remains after payment, and SETTLED means all obligations have been paid. Opposite debts remain separate. Reversed bills are omitted and reversed payments no longer count toward settlement.
+
+For example, on a bill of INR 10.00 with a payer share of INR 3.34, two guests owe INR 3.33 each. If they contribute INR 3.32 and INR 3.33, the summary shows INR 6.66 owed, INR 6.65 settled and INR 0.01 outstanding.

@@ -20,6 +20,8 @@ final class EventBalances {
 		BigDecimal share = BigDecimal.ZERO;
 		BigDecimal receivable = BigDecimal.ZERO;
 		BigDecimal payable = BigDecimal.ZERO;
+		BigDecimal contributions = BigDecimal.ZERO;
+		BigDecimal collections = BigDecimal.ZERO;
 
 		Totals(Participant participant) {
 			this.participant = participant;
@@ -27,7 +29,7 @@ final class EventBalances {
 
 		ParticipantBalance balance() {
 			return new ParticipantBalance(participant.id(), participant.name(), money(paid), money(share),
-					money(receivable), money(payable), money(receivable.subtract(payable)));
+					money(contributions), money(collections), money(receivable), money(payable), money(receivable.subtract(payable)));
 		}
 	}
 
@@ -41,16 +43,19 @@ final class EventBalances {
 		}
 	}
 
-	void add(UUID payerId, UUID participantId, BigDecimal amount) {
+	void add(UUID payerId, UUID participantId, BigDecimal amount, BigDecimal settled) {
 		var payer = totals.get(payerId);
 		var participant = totals.get(participantId);
 		total = total.add(amount);
 		payer.paid = payer.paid.add(amount);
 		participant.share = participant.share.add(amount);
-		if (!payerId.equals(participantId) && amount.signum() > 0) {
-			payer.receivable = payer.receivable.add(amount);
-			participant.payable = participant.payable.add(amount);
-			debts.add(new Debt(participantId, payerId, money(amount)));
+		payer.collections = payer.collections.add(settled);
+		participant.contributions = participant.contributions.add(settled);
+		var due = amount.subtract(settled);
+		if (!payerId.equals(participantId) && due.signum() > 0) {
+			payer.receivable = payer.receivable.add(due);
+			participant.payable = participant.payable.add(due);
+			debts.add(new Debt(participantId, payerId, money(due)));
 		}
 	}
 

@@ -79,6 +79,8 @@ For a ₹3,000 expense shared equally by four people:
 - The owner-participant's own share is ₹750.
 - The other participants collectively owe ₹2,250 to the payer, assuming the payer is the owner.
 
+A single payment is a contribution for the debtor and a collection for the creditor. Deduct only unreversed payment allocations from each outstanding share. Reverse linked payments explicitly before correcting a bill (ADR-021).
+
 The event domain must calculate participant-level net balances from allocations and settlements. A settlement references its canonical cash transaction and the event balance it reduces.
 
 Do not create a second personal expense for the user's share if the original transaction already records the full payment. Reporting must distinguish gross cash paid, the user's allocated expense share and recoverable amounts.

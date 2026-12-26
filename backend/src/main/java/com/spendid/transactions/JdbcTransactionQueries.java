@@ -94,6 +94,10 @@ class JdbcTransactionQueries implements TransactionQueries {
 		// Cash uses asset legs, while personal expense uses only expense debits.
 		return db.queryForObject("""
 				select coalesce(sum(l.debit_amount) filter(where t.kind='INCOME'),0) income,
+				       coalesce(sum(l.debit_amount) filter(where t.kind='EVENT_SETTLEMENT'
+				           and a.kind in ('BANK','CASH')),0) collections,
+				       coalesce(sum(l.credit_amount) filter(where t.kind='EVENT_SETTLEMENT'
+				           and a.kind in ('BANK','CASH')),0) contributions,
 				       coalesce(sum(l.credit_amount) filter(where t.kind in ('EXPENSE','EVENT_EXPENSE')
 				           and a.kind in ('BANK','CASH')),0) spent,
 				       coalesce(sum(l.credit_amount) filter(where t.kind='EVENT_EXPENSE'
@@ -113,17 +117,21 @@ class JdbcTransactionQueries implements TransactionQueries {
 				      select from journal_lines x where x.user_id=t.user_id and x.journal_entry_id=t.id
 				      and x.ledger_account_id=:asset))
 				  and (t.kind<>'TRANSFER' or cast(:asset as uuid) is null or l.ledger_account_id=:asset)
-				  and t.kind in ('INCOME','EXPENSE','REFUND','TRANSFER','EVENT_EXPENSE')
+				  and t.kind in ('INCOME','EXPENSE','REFUND','TRANSFER','EVENT_EXPENSE','EVENT_SETTLEMENT')
 				  and not exists (select from financial_transactions r where r.user_id=t.user_id and r.reversal_of=t.id)
 				""", parameters(scope), (rs, row) -> {
 			var income = rs.getBigDecimal("income");
 			var spent = rs.getBigDecimal("spent");
 			var refunds = rs.getBigDecimal("refunds");
-			var inflow = income.add(refunds);
-			return new CashFlow("INR", money(inflow), money(spent), money(inflow.subtract(spent)),
+			var collections = rs.getBigDecimal("collections");
+			var contributions = rs.getBigDecimal("contributions");
+			var inflow = income.add(refunds).add(collections);
+			var outflow = spent.add(contributions);
+			return new CashFlow("INR", money(inflow), money(outflow), money(inflow.subtract(outflow)),
 					money(income), money(rs.getBigDecimal("personal").subtract(refunds)), money(refunds),
 					money(rs.getBigDecimal("incoming")), money(rs.getBigDecimal("outgoing")),
-					money(rs.getBigDecimal("event_payments")), money(rs.getBigDecimal("event_share")));
+					money(rs.getBigDecimal("event_payments")), money(rs.getBigDecimal("event_share")),
+					money(contributions), money(collections));
 		});
 	}
 

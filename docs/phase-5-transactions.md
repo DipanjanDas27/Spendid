@@ -109,10 +109,10 @@ All reads use the authenticated owner. Both list endpoints accept optional inclu
 |---|---|
 | income | External income received |
 | refunds | Merchant refunds received during the period |
-| inflow | Income plus refunds |
-| outflow | Gross personal and owner-paid event payments |
+| inflow | Income plus refunds and event collections |
+| outflow | Gross personal and owner-paid event payments plus contributions |
 | expenses | Personal expense debits including owner event shares, less refunds |
 | netCashFlow | External inflow less external outflow |
 | transfersIn, transfersOut | Separate internal movements. Consolidated totals match. For one account add incoming transfers and subtract outgoing transfers from net cash flow to obtain movement excluding openings. |
 
-See [shared expenses](phase-6-shared-events.md) for eventPayments and eventExpenseShare. Extend external flows when settlements and loans introduce new posting kinds. Their cash movements and income or expense effects can differ.
+See [shared expenses](phase-6-shared-events.md) for eventPayments and eventExpenseShare. Settlement contributions and collections affect cash only. Extend external flows when loans introduce new posting kinds. Their cash movements and income or expense effects can differ.

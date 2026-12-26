@@ -1,7 +1,7 @@
 # Spendid — Development Progress
 
 **Last updated:** 2026-12-26<br>
-**Current phase:** Phase 6 underway. Expense posting, full reversals and participant balances verified. Live Google consent and callback deferred until project completion.<br>
+**Current phase:** Phase 6 backend verified. Phase 7 lending and borrowing is next. Live Google consent and callback deferred until project completion.<br>
 **Current working preference:** Focus on backend work. Leave frontend changes and testing for the later UI phase. Run checks affected by the current change and expand coverage when shared behavior changes.
 **Priority:** Complete the application efficiently. Learning sessions are deferred.  
 **Baseline inspected:** `main` at `f01577110a07eccf02306825eb47e538d075cfdb` (before this documentation consolidation).
@@ -20,7 +20,7 @@ This is the live implementation checkpoint. It is not a replacement for the requ
 | Database | Verified locally | infra/docker-compose.yml uses PostgreSQL 18 with persistent storage |
 | Backend configuration | Verified locally | application.yml has datasource, Flyway and Hibernate validation settings |
 | Frontend | Scaffolded | Google sign-in and logout screen with same-origin API proxy |
-| Database migrations | Implemented | Flyway V1 core ledger, V2 posting constraints, V3 identity, V4 login grants, V5 payees and command receipts, V6 manual postings, V7 merchant refunds, V8 shared events and V9 event expenses, tested on disposable PostgreSQL 18 |
+| Database migrations | Implemented | Flyway V1 core ledger, V2 posting constraints, V3 identity, V4 login grants, V5 payees and command receipts, V6 manual postings, V7 merchant refunds, V8 shared events, V9 event expenses and V10 settlements, tested on disposable PostgreSQL 18 |
 | Services and API | Identity, accounts, catalog, posting, refunds and transaction queries implemented | Open Google sign-in, access and refresh JWTs, revocation and owner resolution. [Account balances, opening postings, categories and payees](phase-4-accounts.md). |
 | Tests | Backend suite | PostgreSQL ledger integrity, rollback, concurrency, architecture and HTTP smoke tests |
 | CI/CD, production deployment | Not implemented | No workflow/deployment setup in inspected tree |
@@ -53,7 +53,7 @@ Flyway applies pending versions at application startup. The integration suite ru
 | 3 | Identity, ownership and authentication | Local OIDC flow passed. Live Google authorization reached sign-in. User consent and code exchange unverified. |
 | 4 | Accounts, categories and basic metadata | Verified on isolated PostgreSQL 18 with authenticated HTTP requests |
 | 5 | Transactions, ledger, transfers, corrections and cash-flow queries | Verified on PostgreSQL 18. [Posting, corrections, refunds, history and cash flow](phase-5-transactions.md). |
-| 6 | Shared-event accounting | [Event setup, splits, posting, reversals and balances](phase-6-shared-events.md) verified. Contributions and settlements pending. |
+| 6 | Shared-event accounting | Verified on PostgreSQL 18. [Events, shared expenses, contributions, settlements and outstanding balances](phase-6-shared-events.md). |
 | 7 | Lending and borrowing | Pending; correct receivable/liability, principal/interest and settlement behavior |
 | 8 | Virtual funds and category budgets | Pending; allocation versus spending rules and alerts verified |
 | 9 | Statement imports and duplicate review | Pending; provenance, matching, confirmation and safe retry tested |
@@ -112,6 +112,10 @@ Build in small increments and adjust sequencing when justified. Test and secure 
 
 - 2026-12-26: Phase 6 after 52eeec9. Added V9 event expenses, owner and guest payer accounting, event history, separate gross payments and personal shares in cash flow, and atomic full event reversals per updated ADR-021. Clean verify passed all 63 tests on disposable PostgreSQL 18, including concurrent retries, cross-owner denial, direct database reconciliation, guest-only activity and rollback after a forced allocation failure. No persistent database or frontend changes. Next derive active pairwise obligations, then implement contributions and partial settlements with reversal safeguards.
 - 2026-12-26: Added owner-scoped GET /api/events/{event}/balances with participant totals, net positions and direct debts from unreversed allocations. Ran only EventExpenseApiTests and SharedEventApiTests on disposable PostgreSQL 18. All 13 passed, including reciprocal debts, reversals, participants without expenses, guest-only activity and event isolation. Next implement contributions and settlements against specific obligations and deduct settled amounts from this view.
+
+- 2026-12-26: Phase 6 after a7ca308. Added V10 and event settlement recording, history, explicit payment reversals, balance and cash-flow integration. ADR-021 requires reversing linked payments before bill corrections. Targeted PostgreSQL 18 checks passed 15 tests (5 settlements, 8 event expenses, one cash-flow regression and repeat migration). Verified owner and guest payments, competing overpayments, rollback, same-key replay and multi-bill reversals. Full suite and frontend not run. Next add settlement summaries and per-obligation outstanding amounts.
+
+- 2026-12-26: Phase 6 complete on main following a7ca308. Added GET /api/events/{event}/settlements/summary with event, expense and debtor totals and statuses. Ran only EventSettlementApiTests on disposable PostgreSQL 18. All 7 passed, including one-paisa remaining, multi-bill reversals, opposite debts and owner isolation. No frontend or persistent database changes. Next review ADR-022 and the loan posting matrix for Phase 7.
 
 ## 6. Update format for later sessions
 

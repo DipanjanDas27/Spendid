@@ -95,8 +95,8 @@ class JdbcPostingLedger implements PostingLedger, EventLedger {
 				&& kinds.getFirst().equals("OPENING") != (request.openingBalance() != null)) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Opening corrections must preserve the account");
 		}
-		if (kinds.getFirst().equals("EVENT_EXPENSE")) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT, "Reverse the expense through its event");
+		if (kinds.getFirst().equals("EVENT_EXPENSE") || kinds.getFirst().equals("EVENT_SETTLEMENT")) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "Reverse this entry through its event");
 		}
 		copyInverse(user, original, inverse, request.reason(), key, fingerprint);
 		if (request.openingBalance() != null) {
@@ -231,6 +231,23 @@ class JdbcPostingLedger implements PostingLedger, EventLedger {
 		} else {
 			line(user, id, number, systemAccount(user, "EVENT_PAYABLE"), null, false, share);
 		}
+	}
+
+	@Override
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void settle(Settlement settlement, UUID key, byte[] fingerprint) {
+		var user = owner.requireId();
+		var id = settlement.id();
+		boolean incoming = settlement.incoming();
+		var amount = settlement.amount();
+		if (amount.signum() <= 0 || amount.scale() > 2) {
+			throw new IllegalArgumentException("Invalid event settlement");
+		}
+		startJournal(id, user, "EVENT_SETTLEMENT", settlement.date(),
+				incoming ? "Event collection" : "Event contribution", null, key, fingerprint, null);
+		var control = systemAccount(user, incoming ? "EVENT_RECEIVABLE" : "EVENT_PAYABLE");
+		line(user, id, 1, settlement.asset(), null, incoming, amount);
+		line(user, id, 2, control, null, !incoming, amount);
 	}
 
 	private UUID systemAccount(UUID user, String kind) {

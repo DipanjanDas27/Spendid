@@ -123,6 +123,8 @@ The actual expense must be represented once. Allocations describe each participa
 
 When another participant later pays ₹750 to the user, that is a new actual cash inflow linked to settlement of the event receivable. It is not income.
 
+Reverse active payment records explicitly before correcting a shared expense. Reversing a payment restores every share it covered. Re-enter valid payments after correcting the expense.
+
 Reverse an incorrect shared expense through its event, canceling every share and reversing any linked owner journal in one transaction. Re-enter the corrected expense separately.
 
 The model must support partial settlements and must prevent settlements from exceeding the outstanding amount, subject to an explicitly designed overpayment/refund workflow.

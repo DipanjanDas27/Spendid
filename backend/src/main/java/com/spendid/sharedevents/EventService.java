@@ -84,6 +84,14 @@ class EventService {
 		return ExpenseSplitter.calculate(get(event).participants(), request);
 	}
 
+	/** Acquire before reading outstanding amounts or reversing an expense or payment. */
+	void lockPayments(UUID event) {
+		if (db.queryForList("select id from shared_events where user_id=? and id=? for no key update",
+				UUID.class, owner.requireId(), event).isEmpty()) {
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+		}
+	}
+
 	private List<Event> load(@Nullable UUID id) {
 		return db.query("""
 				select e.id,e.name,e.description,e.event_date,e.status,p.id participant_id,p.name participant_name,
@@ -112,9 +120,11 @@ class EventService {
 		var balances = new EventBalances(get(id).participants());
 		// Sum each payer's allocations, including their own, to count each payment exactly once.
 		db.query("""
-				select e.payer_id,a.participant_id,sum(a.allocated_amount) amount
+				select e.payer_id,a.participant_id,sum(a.allocated_amount) amount, sum(coalesce(s.paid,0)) settled
 				from event_expenses e
 				join event_expense_allocations a on (a.user_id,a.event_id,a.expense_id)=(e.user_id,e.event_id,e.id)
+				left join event_paid_shares s on (s.user_id,s.event_id,s.expense_id,s.participant_id)
+				    =(a.user_id,a.event_id,a.expense_id,a.participant_id)
 				join event_participants p on (p.user_id,p.event_id,p.id)=(e.user_id,e.event_id,e.payer_id)
 				join event_participants d on (d.user_id,d.event_id,d.id)=(a.user_id,a.event_id,a.participant_id)
 				where e.user_id=? and e.event_id=? and not exists (
@@ -123,7 +133,7 @@ class EventService {
 				order by d.position,p.position
 				""", rs -> {
 			balances.add(rs.getObject("payer_id", UUID.class), rs.getObject("participant_id", UUID.class),
-					rs.getBigDecimal("amount"));
+					rs.getBigDecimal("amount"), rs.getBigDecimal("settled"));
 		}, owner.requireId(), id);
 		return balances.result();
 	}

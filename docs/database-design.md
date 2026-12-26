@@ -118,20 +118,15 @@ V9 enforces unique `(user_id, event_id, expense_id, participant_id)`.
 
 Allocation totals must reconcile with the event expense amount. This is a cross-row invariant and cannot be enforced by a simple row-level `CHECK`; enforce it in the posting workflow and with a deferred database trigger or equivalent robust mechanism. Use the INR split policy in ADR-021.
 
-### 5.5 `event_settlements`
+### 5.5 `event_settlements` (V10)
 
-- `id UUID PRIMARY KEY`
-- `event_id UUID NOT NULL`
-- `payer_participant_id UUID NOT NULL`
-- `payee_participant_id UUID NOT NULL`
-- `financial_transaction_id UUID NULL`
-- `amount inr_amount NOT NULL CHECK (amount > 0)`
-- `settlement_date TIMESTAMPTZ NOT NULL`
-- `created_at TIMESTAMPTZ NOT NULL`
+One actual payment has one owner-scoped record with UUID id, event_id, payer_id, payee_id, effective_date (DATE), positive INR amount, optional financial_transaction_id, creation timestamp and posting transaction ID. Composite foreign keys enforce membership in the same event. The debt's original payer receives the payment.
 
-A settlement references the canonical cash transaction. The event settlement record describes which event balance it reduces; it must not create a second cash transaction.
+Each `event_settlement_allocations` row references one distinct expense within that payment's event and owner. Amounts are positive and must sum to the payment total. The `event_paid_shares` view aggregates unreversed payments for each debtor and expense. Deferred validation checks eligibility, remaining amounts, dates and journal shape. Writers lock the event before checking outstanding shares.
 
-If a settlement covers multiple obligations, model settlement allocations explicitly rather than relying on an ambiguous free-text note.
+An owner payment has one matching EVENT_SETTLEMENT transaction. A collection debits the receiving asset and credits EVENT_RECEIVABLE. A contribution debits EVENT_PAYABLE and credits the paying asset. Guest-only payments do not post to the owner's ledger. All payment records and allocation rows are append-only.
+
+A unique `event_settlement_reversals` record cancels all allocations of a payment and references the matching inverse when applicable. Active payments block expense reversals under ADR-021.
 
 ## 6. Lending and borrowing tables
 

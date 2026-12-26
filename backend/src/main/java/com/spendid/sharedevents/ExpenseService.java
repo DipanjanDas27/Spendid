@@ -94,6 +94,7 @@ class ExpenseService {
 		var user = owner.requireId();
 		var id = UUID.randomUUID();
 		return commands.execute(Operation.REVERSE_EVENT_EXPENSE, key, id, List.of(event, expense, body), fingerprint -> {
+			events.lockPayments(event);
 			var linked = db.queryForList("""
 					select financial_transaction_id is not null from event_expenses
 					where user_id=? and event_id=? and id=? for update
@@ -105,6 +106,11 @@ class ExpenseService {
 					select exists(select from event_expense_reversals where user_id=? and expense_id=?)
 					""", Boolean.class, user, expense))) {
 				throw new ResponseStatusException(HttpStatus.CONFLICT, "Expense already reversed");
+			}
+			if (Boolean.TRUE.equals(db.queryForObject("""
+					select exists(select from event_paid_shares where user_id=? and event_id=? and expense_id=?)
+					""", Boolean.class, user, event, expense))) {
+				throw new ResponseStatusException(HttpStatus.CONFLICT, "Reverse linked payments first");
 			}
 			if (linked.getFirst()) {
 				ledger.reverseEvent(expense, id, body.reason(), fingerprint);
