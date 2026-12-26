@@ -43,3 +43,33 @@ POST to `/api/transfers` with the same authentication, CSRF and idempotency head
 Both accounts must be distinct, active, owned by the caller and open on the effective date. The service locks them in UUID order. One TRANSFER transaction credits the source asset and debits the destination asset by the same positive amount. The two ledger accounts identify the affected financial accounts. No payee, category, income, expense or external cash flow is recorded. Spending the withdrawn cash later is a separate expense.
 
 The receipt, transaction and both journal lines commit together. Transfers share the POST_TRANSACTION retry scope with manual income and expense. An identical retry returns HTTP 201 with the original transaction ID even after an account is archived. Reusing the key with changed input returns HTTP 409.
+
+## Reversals and corrections
+
+POST to `/api/transactions/{id}/corrections` with the original transaction UUID and a fresh idempotency key. Use this for recording errors. A real merchant refund is a separate movement.
+
+To cancel an erroneous entry, including a positive opening that should have been zero, send
+
+```json
+{"action":"REVERSE","reason":"Entered twice"}
+```
+
+To correct an entry in one request, supply a reason and exactly one complete replacement. Use `posting` for the income or expense body above, `transfer` for a transfer body, or `openingBalance` for a positive INR decimal string on an existing opening. For example,
+
+```json
+{
+  "action": "REPLACE",
+  "reason": "Withdrawal amount was entered incorrectly",
+  "transfer": {
+    "sourceAccountId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "destinationAccountId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "effectiveDate": "2025-01-01",
+    "currency": "INR",
+    "amount": "100.00"
+  }
+}
+```
+
+The service locks the owner's original transaction. It preserves that record and appends a linked inverse on its original effective date, swapping each debit and credit and retaining categories, payee and accounts. The reason, authenticated actor and new recording time remain in the audit history. An opening replacement retains its opening date and account. Other replacements use the submitted effective date and normal posting checks. Any failure rolls back the inverse, replacement and receipt together.
+
+HTTP 201 returns the inverse ID for REVERSE or the replacement ID for REPLACE. Retry with the same key, target and body to recover that ID. A changed request under the same key, a second reversal or reversing an inverse returns 409. For a subsequent correction, target the replacement ID. Another owner's target returns 404.

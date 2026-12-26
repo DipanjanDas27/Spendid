@@ -3,6 +3,7 @@ package com.spendid.accounts;
 import java.util.UUID;
 
 import com.spendid.operations.api.CommandLog.Result;
+import com.spendid.transactions.api.Correction;
 import com.spendid.transactions.api.ManualPosting;
 import com.spendid.transactions.api.Transfer;
 import jakarta.validation.Valid;
@@ -27,5 +28,12 @@ class TransactionController {
 	@ResponseStatus(HttpStatus.CREATED)
 	Result transfer(@RequestHeader("Idempotency-Key") UUID key, @Valid @RequestBody Transfer request) {
 		return accounts.transfer(key, request);
+	}
+
+	@PostMapping("/api/transactions/{id}/corrections")
+	@ResponseStatus(HttpStatus.CREATED)
+	Result correct(@PathVariable UUID id, @RequestHeader("Idempotency-Key") UUID key,
+			@Valid @RequestBody Correction request) {
+		return accounts.correct(id, key, request);
 	}
 }

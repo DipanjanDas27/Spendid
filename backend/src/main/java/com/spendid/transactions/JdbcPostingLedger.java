@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 import com.spendid.identity.api.CurrentOwner;
+import com.spendid.transactions.api.Correction;
 import com.spendid.transactions.api.ManualPosting;
 import com.spendid.transactions.api.Transfer;
 import com.spendid.transactions.api.PostingLedger;
@@ -29,7 +30,7 @@ class JdbcPostingLedger implements PostingLedger {
 
 	@Override
 	@Transactional(propagation = Propagation.MANDATORY)
-	public void post(UUID id, UUID asset, ManualPosting request, UUID key, byte[] fingerprint) {
+	public void post(UUID id, UUID asset, ManualPosting request, UUID key, byte[] fingerprint, @Nullable UUID replaces) {
 		var user = owner.requireId();
 		var kind = request.kind().name();
 		var total = amount(request.amount());
@@ -48,7 +49,7 @@ class JdbcPostingLedger implements PostingLedger {
 		}
 		var general = db.queryForObject("select id from ledger_accounts where user_id=? and kind=?",
 				UUID.class, user, "GENERAL_" + kind);
-		startJournal(id, user, kind, request.effectiveDate(), request.description(), request.payeeId(), key, fingerprint);
+		startJournal(id, user, kind, request.effectiveDate(), request.description(), request.payeeId(), key, fingerprint, replaces);
 		boolean income = request.kind() == ManualPosting.Kind.INCOME;
 		line(user, id, 1, asset, null, income, total);
 		for (int i = 0; i < amounts.size(); i++) {
@@ -58,21 +59,77 @@ class JdbcPostingLedger implements PostingLedger {
 
 	@Override
 	@Transactional(propagation = Propagation.MANDATORY)
-	public void transfer(UUID id, UUID source, UUID destination, Transfer request, UUID key, byte[] fingerprint) {
+	public void transfer(UUID id, UUID source, UUID destination, Transfer request, UUID key, byte[] fingerprint, @Nullable UUID replaces) {
 		var user = owner.requireId();
 		var total = amount(request.amount());
-		startJournal(id, user, "TRANSFER", request.effectiveDate(), request.description(), null, key, fingerprint);
+		startJournal(id, user, "TRANSFER", request.effectiveDate(), request.description(), null, key, fingerprint, replaces);
 		line(user, id, 1, destination, null, true, total);
 		line(user, id, 2, source, null, false, total);
 	}
 
-	private void startJournal(UUID id, UUID user, String kind, LocalDate date, @Nullable String description,
-			@Nullable UUID payee, UUID key, byte[] fingerprint) {
+	@Override
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void reverse(UUID original, UUID inverse, UUID result, Correction request, UUID key, byte[] fingerprint) {
+		var user = owner.requireId();
+		var kinds = db.queryForList("""
+				select kind from financial_transactions where user_id=? and id=? for update
+				""", String.class, user, original);
+		if (kinds.isEmpty()) {
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+		}
+		// Read again after acquiring the lock so a competing commit is visible.
+		if (kinds.getFirst().equals("REVERSAL") || Boolean.TRUE.equals(db.queryForObject("""
+				select exists(select from financial_transactions where user_id=? and reversal_of=?)
+				""", Boolean.class, user, original))) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "Transaction cannot be reversed again");
+		}
+		if (request.action() == Correction.Action.REPLACE
+				&& kinds.getFirst().equals("OPENING") != (request.openingBalance() != null)) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Opening corrections must preserve the account");
+		}
 		db.update("""
 				insert into financial_transactions(id,user_id,actor_id,kind,effective_date,description,
-					idempotency_key,request_fingerprint,payee_id) values (?,?,?,?,?,?,?,?,?)
+					idempotency_key,request_fingerprint,reversal_of,payee_id)
+				select ?,user_id,user_id,'REVERSAL',effective_date,?,?,?,id,payee_id
+				from financial_transactions where user_id=? and id=?
+				""", inverse, request.reason().strip(), key, fingerprint, user, original);
+		db.update("insert into journal_entries(id,user_id) values (?,?)", inverse, user);
+		int copied = db.update("""
+				insert into journal_lines(id,user_id,journal_entry_id,line_number,ledger_account_id,
+					category_id,debit_amount,credit_amount)
+				select gen_random_uuid(),user_id,?,line_number,ledger_account_id,category_id,credit_amount,debit_amount
+				from journal_lines where user_id=? and journal_entry_id=?
+				""", inverse, user, original);
+		if (copied < 2) {
+			throw new IllegalStateException("Incomplete original journal");
+		}
+		if (request.openingBalance() != null) {
+			var total = amount(request.openingBalance());
+			// Account creation has its own key scope. Use the inverse UUID for the new opening.
+			db.update("""
+					insert into financial_transactions(id,user_id,actor_id,kind,effective_date,description,
+						idempotency_key,request_fingerprint,opening_account_id,replaces)
+					select ?,user_id,user_id,'OPENING',effective_date,'Corrected opening balance',?,?,opening_account_id,id
+					from financial_transactions where user_id=? and id=?
+					""", result, inverse, fingerprint, user, original);
+			db.update("insert into journal_entries(id,user_id) values (?,?)", result, user);
+			db.update("""
+					insert into journal_lines(id,user_id,journal_entry_id,line_number,ledger_account_id,
+						debit_amount,credit_amount)
+					select gen_random_uuid(),user_id,?,line_number,ledger_account_id,
+						case when debit_amount > 0 then ? else 0 end, case when credit_amount > 0 then ? else 0 end
+					from journal_lines where user_id=? and journal_entry_id=?
+					""", result, total, total, user, original);
+		}
+	}
+
+	private void startJournal(UUID id, UUID user, String kind, LocalDate date, @Nullable String description,
+			@Nullable UUID payee, UUID key, byte[] fingerprint, @Nullable UUID replaces) {
+		db.update("""
+				insert into financial_transactions(id,user_id,actor_id,kind,effective_date,description,
+					idempotency_key,request_fingerprint,payee_id,replaces) values (?,?,?,?,?,?,?,?,?,?)
 				""", id, user, user, kind, date,
-				description == null || description.isBlank() ? kind : description.strip(), key, fingerprint, payee);
+				description == null || description.isBlank() ? kind : description.strip(), key, fingerprint, payee, replaces);
 		db.update("insert into journal_entries(id,user_id) values (?,?)", id, user);
 	}
 

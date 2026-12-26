@@ -317,4 +317,91 @@ class AccountApiTests {
 		call(alice,"transfers","POST",randomUUID(),body,400);
 		assertThat(get(alice,"accounts/"+bank).path("balance").asString()).isEqualTo("499.01");
 	}
+
+	private static final String REVERSE = """
+			{"action":"REVERSE","reason":"Duplicate entry"}
+			""";
+
+	private String corrections(String id) {
+		return "transactions/" + id + "/corrections";
+	}
+
+	@Test
+	void failedReplacementRollsBackThenCorrectsSplitExpenseExactlyOnce() throws Exception {
+		var cash = create(alice,"accounts",randomUUID(),CASH);
+		var category = create(alice,"categories",randomUUID(),CATEGORY);
+		var payee = create(alice,"payees",randomUUID(),"{\"name\":\"Shop\"}");
+		var payment = PAYMENT.formatted(cash, category, payee);
+		var original = create(alice,"transactions",randomUUID(),payment);
+		var path = corrections(original);
+		var key = randomUUID();
+		var body = """
+				{"action":"REPLACE","reason":"Wrong amount and date","posting":%s}
+				""".formatted(payment.replace("2025-01-01","2025-02-01").replace("10.01","20.01"));
+		call(bob,path,"POST",key,REVERSE,404);
+		call(alice,path,"POST",key,body,400);
+		assertThat(count("financial_transactions")).isEqualTo(1);
+		assertThat(count("command_receipts")).isEqualTo(4);
+		assertThat(get(alice,"accounts/"+cash).path("balance").asString()).isEqualTo("-10.01");
+		var corrected = body.replace("\"10\"","\"20\"");
+		var replacement = create(alice,path,key,corrected);
+		assertThat(create(alice,path,key,corrected)).isEqualTo(replacement);
+		call(alice,path,"POST",key,REVERSE,409);
+		call(alice,path,"POST",randomUUID(),REVERSE,409);
+		assertThat(count("journal_lines")).isEqualTo(9);
+		assertThat(get(alice,"accounts/"+cash).path("balance").asString()).isEqualTo("-20.01");
+		var inverse = db.queryForObject("""
+				select r.id from financial_transactions r join financial_transactions p on p.replaces=r.reversal_of
+				where r.reversal_of=? and p.id=? and r.effective_date=date '2025-01-01'
+				and p.effective_date=date '2025-02-01' and r.actor_id=? and r.payee_id=?
+				""", UUID.class, UUID.fromString(original), UUID.fromString(replacement), alice.id(), UUID.fromString(payee));
+		call(alice,corrections(inverse.toString()),"POST",randomUUID(),REVERSE,409);
+		create(alice,corrections(replacement),randomUUID(),REVERSE);
+		assertThat(get(alice,"accounts/"+cash).path("balance").asString()).isEqualTo("0.00");
+	}
+
+	@Test
+	void competingTransferCorrectionsCommitOnePair() throws Exception {
+		var bank = create(alice,"accounts",randomUUID(),BANK);
+		var cash = create(alice,"accounts",randomUUID(),CASH);
+		var path = corrections(create(alice,"transfers",randomUUID(),TRANSFER.formatted(bank,cash,"100")));
+		var body = """
+				{"action":"REPLACE","reason":"Wrong withdrawal","transfer":%s}
+				""".formatted(TRANSFER.formatted(bank,cash,"25"));
+		java.util.concurrent.Callable<Integer> attempt = () -> {
+			var request = HttpRequest.newBuilder(uri(path)).header("Cookie",alice.cookies())
+					.header("Idempotency-Key",randomUUID().toString()).header("X-XSRF-TOKEN",alice.csrf())
+					.header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(body)).build();
+			return http.send(request,HttpResponse.BodyHandlers.discarding()).statusCode();
+		};
+		try (var pool = Executors.newFixedThreadPool(2)) {
+			var one = pool.submit(attempt);
+			var two = pool.submit(attempt);
+			assertThat(List.of(one.get(15,TimeUnit.SECONDS),two.get(15,TimeUnit.SECONDS)))
+					.containsExactlyInAnyOrder(201,409);
+		}
+		assertThat(count("financial_transactions")).isEqualTo(4);
+		assertThat(get(alice,"accounts/"+cash).path("balance").asString()).isEqualTo("25.00");
+		assertThat(get(alice,"accounts/"+bank).path("balance").asString()).isEqualTo("475.01");
+	}
+
+	@Test
+	void openingCorrectionPreservesAccountAndCanReverseToZero() throws Exception {
+		var bank = create(alice,"accounts",randomUUID(),BANK);
+		var original = db.queryForObject("select id from financial_transactions where opening_account_id=?",
+				UUID.class, UUID.fromString(bank));
+		var path = corrections(original.toString());
+		var body = """
+				{"action":"REPLACE","reason":"Wrong opening","openingBalance":"99.99"}
+				""";
+		call(alice,path,"POST",randomUUID(),body.replace("REPLACE","REVERSE"),400);
+		call(alice,path,"POST",randomUUID(),REVERSE.replace("REVERSE","REPLACE"),400);
+		var replacement = create(alice,path,randomUUID(),body);
+		assertThat(get(alice,"accounts/"+bank).path("balance").asString()).isEqualTo("99.99");
+		var key = randomUUID();
+		var id = create(alice,corrections(replacement),key,REVERSE);
+		assertThat(create(alice,corrections(replacement),key,REVERSE)).isEqualTo(id);
+		assertThat(count("financial_transactions")).isEqualTo(4);
+		assertThat(get(alice,"accounts/"+bank).path("balance").asString()).isEqualTo("0.00");
+	}
 }

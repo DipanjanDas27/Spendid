@@ -15,10 +15,12 @@ import com.spendid.operations.api.CommandLog;
 import com.spendid.operations.api.CommandLog.Operation;
 import com.spendid.operations.api.CommandLog.Result;
 import com.spendid.transactions.api.AccountLedger;
+import com.spendid.transactions.api.Correction;
 import com.spendid.transactions.api.ManualPosting;
 import com.spendid.transactions.api.Transfer;
 import com.spendid.transactions.api.PostingLedger;
 import com.spendid.transactions.api.AccountLedger.Asset;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -49,7 +51,7 @@ class AccountService {
 		var id = UUID.randomUUID();
 		return commands.execute(Operation.POST_TRANSACTION, key, id, request, fingerprint -> {
 			var asset = lockAsset(user, request.accountId(), request.effectiveDate());
-			postings.post(id, asset, request, key, fingerprint);
+			postings.post(id, asset, request, key, fingerprint, null);
 		});
 	}
 
@@ -58,17 +60,43 @@ class AccountService {
 		var user = owner.requireId();
 		var id = UUID.randomUUID();
 		return commands.execute(Operation.POST_TRANSACTION, key, id, request, fingerprint -> {
-			var source = request.sourceAccountId();
-			var destination = request.destinationAccountId();
-			if (source.equals(destination)) {
-				throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Transfer accounts must differ");
-			}
-			// Opposite transfers must acquire both row locks in the same order.
-			boolean sourceFirst = source.compareTo(destination) < 0;
-			var first = lockAsset(user, sourceFirst ? source : destination, request.effectiveDate());
-			var second = lockAsset(user, sourceFirst ? destination : source, request.effectiveDate());
-			postings.transfer(id, sourceFirst ? first : second, sourceFirst ? second : first, request, key, fingerprint);
+			postTransfer(user, id, request, key, fingerprint, null);
 		});
+	}
+
+	@Transactional
+	public Result correct(UUID original, UUID key, Correction request) {
+		var user = owner.requireId();
+		var id = UUID.randomUUID();
+		return commands.execute(Operation.POST_TRANSACTION, key, id, List.of(original, request), fingerprint -> {
+			if (!request.hasValidShape()) {
+				throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "REPLACE requires exactly one replacement");
+			}
+			var inverse = request.action() == Correction.Action.REVERSE ? id : UUID.randomUUID();
+			postings.reverse(original, inverse, id, request, key, fingerprint);
+			if (request.posting() != null) {
+				var body = request.posting();
+				var asset = lockAsset(user, body.accountId(), body.effectiveDate());
+				postings.post(id, asset, body, key, fingerprint, original);
+			}
+			if (request.transfer() != null) {
+				postTransfer(user, id, request.transfer(), key, fingerprint, original);
+			}
+		});
+	}
+
+	private void postTransfer(UUID user, UUID id, Transfer request, UUID key, byte[] fingerprint,
+			@Nullable UUID replaces) {
+		var source = request.sourceAccountId();
+		var destination = request.destinationAccountId();
+		if (source.equals(destination)) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Transfer accounts must differ");
+		}
+		// Opposite transfers must acquire both row locks in the same order.
+		boolean sourceFirst = source.compareTo(destination) < 0;
+		var first = lockAsset(user, sourceFirst ? source : destination, request.effectiveDate());
+		var second = lockAsset(user, sourceFirst ? destination : source, request.effectiveDate());
+		postings.transfer(id, sourceFirst ? first : second, sourceFirst ? second : first, request, key, fingerprint, replaces);
 	}
 
 	private UUID lockAsset(UUID user, UUID account, LocalDate date) {

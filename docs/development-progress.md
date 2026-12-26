@@ -1,7 +1,7 @@
 # Spendid — Development Progress
 
 **Last updated:** 2026-12-26<br>
-**Current phase:** Phase 5 underway. Income, expenses, internal transfers and ATM withdrawals verified. Live Google consent and callback deferred until project completion.<br>
+**Current phase:** Phase 5 underway. Income, expenses, transfers, ATM withdrawals, reversals and corrections verified. Live Google consent and callback deferred until project completion.<br>
 **Current working preference:** Focus on backend work. Leave frontend changes and testing for the later UI phase. Run checks affected by the current change and expand coverage when shared behavior changes.
 **Priority:** Complete the application efficiently. Learning sessions are deferred.  
 **Baseline inspected:** `main` at `f01577110a07eccf02306825eb47e538d075cfdb` (before this documentation consolidation).
@@ -52,7 +52,7 @@ Flyway applies pending versions at application startup. The integration suite ru
 | 2 | Finalize core chart of accounts, posting rules, schema, Flyway and integration tests | Database foundation implemented. See verification log. |
 | 3 | Identity, ownership and authentication | Local OIDC flow passed. Live Google authorization reached sign-in. User consent and code exchange unverified. |
 | 4 | Accounts, categories and basic metadata | Verified on isolated PostgreSQL 18 with authenticated HTTP requests |
-| 5 | Transactions, ledger, transfers, corrections and cash-flow queries | In progress. [Manual postings and transfers](phase-5-transactions.md) verified. Corrections next. |
+| 5 | Transactions, ledger, transfers, corrections and cash-flow queries | In progress. [Manual postings, transfers and corrections](phase-5-transactions.md) verified. Linked refunds next. |
 | 6 | Shared-event accounting | Pending; approved contribution/collection, allocation and settlement semantics tested |
 | 7 | Lending and borrowing | Pending; correct receivable/liability, principal/interest and settlement behavior |
 | 8 | Virtual funds and category budgets | Pending; allocation versus spending rules and alerts verified |
@@ -99,6 +99,8 @@ Build in small increments and adjust sequencing when justified. Test and secure 
 - 2026-12-26: Phase 5 started on main under ADR-014 and ADR-016 through ADR-019. Implemented manual income and expenses with exact splits, optional payee and atomic command receipts. Backend Maven verify passed all 41 tests on disposable PostgreSQL 18 including concurrent replay, changed payload conflict, ownership checks, date and amount rejection and rollback. Persistent database and frontend untouched. Next implement internal transfers, then corrections, linked refunds and cash-flow queries.
 
 - 2026-12-26: Following fb6db8e on main, added POST /api/transfers for internal transfers, ATM withdrawals and cash deposits using the approved posting matrix. Full backend Maven verify passed 43 tests on disposable PostgreSQL 18. Verified concurrent retries and opposite directions, unchanged consolidated assets, asset-only postings, owner isolation, date and archive checks, and retry after rejection. Frontend and persistent database untouched. Next implement full reversals and linked corrections, followed by refunds and cash-flow queries.
+
+- 2026-12-26: Following c9bd2ee on main, implemented ADR-018 and ADR-019 full reversals and atomic linked replacements for posted openings, manual postings and transfers. Backend Maven verify passed all 46 tests against disposable PostgreSQL 18, including competing corrections, rollback after invalid replacement, owner isolation, replay, split attribution and correction to zero. Frontend and persistent database untouched. Next implement linked merchant refunds, then transaction history and cash-flow queries.
 
 ## 6. Update format for later sessions
 
