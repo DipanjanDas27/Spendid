@@ -4,6 +4,7 @@ import java.util.UUID;
 
 import com.spendid.operations.api.CommandLog.Result;
 import com.spendid.transactions.api.ManualPosting;
+import com.spendid.transactions.api.Transfer;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -20,5 +21,11 @@ class TransactionController {
 	@ResponseStatus(HttpStatus.CREATED)
 	Result post(@RequestHeader("Idempotency-Key") UUID key, @Valid @RequestBody ManualPosting request) {
 		return accounts.post(key, request);
+	}
+
+	@PostMapping("/api/transfers")
+	@ResponseStatus(HttpStatus.CREATED)
+	Result transfer(@RequestHeader("Idempotency-Key") UUID key, @Valid @RequestBody Transfer request) {
+		return accounts.transfer(key, request);
 	}
 }

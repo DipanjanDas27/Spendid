@@ -257,4 +257,64 @@ class AccountApiTests {
 		assertThat(count("financial_transactions")).isZero();
 		create(alice,"transactions",key,body);
 	}
+
+	private static final String TRANSFER = """
+			{"sourceAccountId":"%s","destinationAccountId":"%s","effectiveDate":"2025-01-01",
+			 "currency":"INR","amount":"%s"}
+			""";
+
+	@Test
+	void withdrawalAndRedepositKeepConsolidatedAssetsAndOnlyPostAssetLines() throws Exception {
+		var bank = create(alice,"accounts",randomUUID(),BANK);
+		var cash = create(alice,"accounts",randomUUID(),CASH);
+		var key = randomUUID();
+		var withdrawal = TRANSFER.formatted(bank,cash,"200.01");
+		var deposit = TRANSFER.formatted(cash,bank,"50");
+		try (var pool = Executors.newFixedThreadPool(3)) {
+			var one = pool.submit(() -> create(alice,"transfers",key,withdrawal));
+			var two = pool.submit(() -> create(alice,"transfers",key,withdrawal));
+			var opposite = pool.submit(() -> create(alice,"transfers",randomUUID(),deposit));
+			var id = one.get(15, TimeUnit.SECONDS);
+			assertThat(two.get(15, TimeUnit.SECONDS)).isEqualTo(id);
+			assertThat(opposite.get(15, TimeUnit.SECONDS)).isNotEqualTo(id);
+		}
+		call(alice,"transfers","POST",key,deposit,409);
+		assertThat(get(alice,"accounts/"+bank).path("balance").asString()).isEqualTo("350.00");
+		assertThat(get(alice,"accounts/"+cash).path("balance").asString()).isEqualTo("150.01");
+		assertThat(get(alice,"accounts").path("totalBalance").asString()).isEqualTo("500.01");
+		assertThat(count("financial_transactions")).isEqualTo(3); // includes one opening
+		assertThat(count("journal_lines")).isEqualTo(6);
+		assertThat(db.queryForObject("""
+				select count(*) from financial_transactions t
+				join journal_lines l on t.id=l.journal_entry_id
+				join ledger_accounts a on a.id=l.ledger_account_id
+				where t.user_id=? and t.kind='TRANSFER' and a.kind in ('BANK','CASH')
+				and l.category_id is null and t.payee_id is null
+				""", Integer.class, alice.id())).isEqualTo(4);
+	}
+
+	@Test
+	void bothTransferAccountsMustBeOwnedActiveDistinctAndOpenOnTheDate() throws Exception {
+		var bank = create(alice,"accounts",randomUUID(),BANK);
+		var other = create(alice,"accounts",randomUUID(),BANK.replace("Savings","Other").replace("500.01","0"));
+		var foreign = create(bob,"accounts",randomUUID(),CASH);
+		var later = create(alice,"accounts",randomUUID(),CASH.replace("2025-01-01","2025-01-02"));
+		var key = randomUUID();
+		for (var body : List.of(TRANSFER.formatted(bank,foreign,"1"), TRANSFER.formatted(foreign,bank,"1"))) {
+			call(alice,"transfers","POST",key,body,404);
+		}
+		for (var body : List.of(TRANSFER.formatted(bank,bank,"1"), TRANSFER.formatted(bank,later,"1"),
+				TRANSFER.formatted(later,bank,"1"), TRANSFER.formatted(bank,other,"0"),
+				TRANSFER.formatted(bank,other,"1.000"), TRANSFER.formatted(bank,other,"1").replace("2025","2999"))) {
+			call(alice,"transfers","POST",key,body,400);
+		}
+		assertThat(count("command_receipts")).isEqualTo(3);
+		assertThat(count("financial_transactions")).isEqualTo(1);
+		var body = TRANSFER.formatted(bank,other,"1");
+		var id = create(alice,"transfers",key,body);
+		call(alice,"accounts/"+other,"PUT",randomUUID(),ARCHIVE,200);
+		assertThat(create(alice,"transfers",key,body)).isEqualTo(id);
+		call(alice,"transfers","POST",randomUUID(),body,400);
+		assertThat(get(alice,"accounts/"+bank).path("balance").asString()).isEqualTo("499.01");
+	}
 }

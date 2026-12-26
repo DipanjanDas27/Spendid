@@ -1,10 +1,12 @@
 package com.spendid.transactions;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.UUID;
 
 import com.spendid.identity.api.CurrentOwner;
 import com.spendid.transactions.api.ManualPosting;
+import com.spendid.transactions.api.Transfer;
 import com.spendid.transactions.api.PostingLedger;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
@@ -46,18 +48,32 @@ class JdbcPostingLedger implements PostingLedger {
 		}
 		var general = db.queryForObject("select id from ledger_accounts where user_id=? and kind=?",
 				UUID.class, user, "GENERAL_" + kind);
-		var description = request.description();
-		db.update("""
-				insert into financial_transactions(id,user_id,actor_id,kind,effective_date,description,
-					idempotency_key,request_fingerprint,payee_id) values (?,?,?,?,?,?,?,?,?)
-				""", id, user, user, kind, request.effectiveDate(),
-				description == null || description.isBlank() ? kind : description.strip(), key, fingerprint, request.payeeId());
-		db.update("insert into journal_entries(id,user_id) values (?,?)", id, user);
+		startJournal(id, user, kind, request.effectiveDate(), request.description(), request.payeeId(), key, fingerprint);
 		boolean income = request.kind() == ManualPosting.Kind.INCOME;
 		line(user, id, 1, asset, null, income, total);
 		for (int i = 0; i < amounts.size(); i++) {
 			line(user, id, i + 2, general, request.splits().get(i).categoryId(), !income, amounts.get(i));
 		}
+	}
+
+	@Override
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void transfer(UUID id, UUID source, UUID destination, Transfer request, UUID key, byte[] fingerprint) {
+		var user = owner.requireId();
+		var total = amount(request.amount());
+		startJournal(id, user, "TRANSFER", request.effectiveDate(), request.description(), null, key, fingerprint);
+		line(user, id, 1, destination, null, true, total);
+		line(user, id, 2, source, null, false, total);
+	}
+
+	private void startJournal(UUID id, UUID user, String kind, LocalDate date, @Nullable String description,
+			@Nullable UUID payee, UUID key, byte[] fingerprint) {
+		db.update("""
+				insert into financial_transactions(id,user_id,actor_id,kind,effective_date,description,
+					idempotency_key,request_fingerprint,payee_id) values (?,?,?,?,?,?,?,?,?)
+				""", id, user, user, kind, date,
+				description == null || description.isBlank() ? kind : description.strip(), key, fingerprint, payee);
+		db.update("insert into journal_entries(id,user_id) values (?,?)", id, user);
 	}
 
 	private void requireActive(String sql, Object... args) {

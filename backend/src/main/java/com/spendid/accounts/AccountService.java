@@ -16,6 +16,7 @@ import com.spendid.operations.api.CommandLog.Operation;
 import com.spendid.operations.api.CommandLog.Result;
 import com.spendid.transactions.api.AccountLedger;
 import com.spendid.transactions.api.ManualPosting;
+import com.spendid.transactions.api.Transfer;
 import com.spendid.transactions.api.PostingLedger;
 import com.spendid.transactions.api.AccountLedger.Asset;
 import org.springframework.http.HttpStatus;
@@ -47,21 +48,41 @@ class AccountService {
 		var user = owner.requireId();
 		var id = UUID.randomUUID();
 		return commands.execute(Operation.POST_TRANSACTION, key, id, request, fingerprint -> {
-			var assets = db.query("""
-					select ledger_account_id, opened_on, is_active from financial_accounts
-					where user_id=? and id=? for update
-					""", (rs, row) -> {
-				if (!rs.getBoolean("is_active") || request.effectiveDate().isBefore(rs.getObject("opened_on", LocalDate.class))
-						|| request.effectiveDate().isAfter(owner.today())) {
-					throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Inactive account or invalid posting date");
-				}
-				return rs.getObject("ledger_account_id", UUID.class);
-			}, user, request.accountId());
-			if (assets.isEmpty()) {
-				throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-			}
-			postings.post(id, assets.getFirst(), request, key, fingerprint);
+			var asset = lockAsset(user, request.accountId(), request.effectiveDate());
+			postings.post(id, asset, request, key, fingerprint);
 		});
+	}
+
+	@Transactional
+	public Result transfer(UUID key, Transfer request) {
+		var user = owner.requireId();
+		var id = UUID.randomUUID();
+		return commands.execute(Operation.POST_TRANSACTION, key, id, request, fingerprint -> {
+			var source = request.sourceAccountId();
+			var destination = request.destinationAccountId();
+			if (source.equals(destination)) {
+				throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Transfer accounts must differ");
+			}
+			// Opposite transfers must acquire both row locks in the same order.
+			boolean sourceFirst = source.compareTo(destination) < 0;
+			var first = lockAsset(user, sourceFirst ? source : destination, request.effectiveDate());
+			var second = lockAsset(user, sourceFirst ? destination : source, request.effectiveDate());
+			postings.transfer(id, sourceFirst ? first : second, sourceFirst ? second : first, request, key, fingerprint);
+		});
+	}
+
+	private UUID lockAsset(UUID user, UUID account, LocalDate date) {
+		var assets = db.query("""
+				select ledger_account_id, opened_on, is_active from financial_accounts
+				where user_id=? and id=? for update
+				""", (rs, row) -> {
+			if (!rs.getBoolean("is_active") || date.isBefore(rs.getObject("opened_on", LocalDate.class))
+					|| date.isAfter(owner.today())) {
+				throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Inactive account or invalid posting date");
+			}
+			return rs.getObject("ledger_account_id", UUID.class);
+		}, user, account);
+		return assets.stream().findFirst().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 	}
 
 	@Transactional
