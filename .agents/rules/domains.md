@@ -24,6 +24,8 @@ The domain model describes financial meaning independently of the database imple
 > Source: `docs/domain-model.md §2`
 
 ### 2.1 Identity and Ownership
+Use the identity module's CurrentOwner.requireId() at authenticated service boundaries. Scope each lookup and mutation by that UUID. The Google subject and issuer establish identity on first Google sign-in. Email cannot reassign ownership.
+
 Multiple owners share a deployment from day one (ADR-013). Participation in an event alone grants no access to another user's private ledger.
 
 **Responsibility:** User identity, ownership boundaries and authorization context.

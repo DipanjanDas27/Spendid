@@ -16,7 +16,7 @@ The system records and organizes financial information. It does not directly con
 
 Release one supports INR only. Reject excess precision on posted amounts, including fractional paise, without rounding.
 
-The [first-release decisions](architecture-decisions.md#2-first-release-decisions) specify account dates, split categories, exact-paise handling, reversals, idempotency, invite-only Google sign-in, event splits, manual interest, budget alerts, imports and reporting. These are requirements for the owning phases. Public registration, pending bank authorizations, disputed chargebacks, automatic interest, pooled event advances, PDF and bank-specific parsing are future scope.
+The [first-release decisions](architecture-decisions.md#2-first-release-decisions) specify account dates, split categories, exact-paise handling, reversals, idempotency, open Google sign-in with JWT access and rotating refresh tokens, event splits, manual interest, budget alerts, imports and reporting. These are requirements for the owning phases. Pending bank authorizations, disputed chargebacks, automatic interest, pooled event advances, PDF and bank-specific parsing are future scope.
 
 ## 2. Technology and architectural context
 

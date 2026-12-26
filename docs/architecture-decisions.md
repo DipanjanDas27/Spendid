@@ -178,7 +178,7 @@ Use owner UUIDs and same-owner composite references. Retain operation keys with 
 
 ### ADR-020: Identity and access
 
-Start with invitation-only access using Google OpenID Connect (identity keyed by issuer and subject, initial owner invited through a private provisioning process) and Spring Security server sessions. Use a stable internal owner UUID independent of the login provider. This requires a Google account initially. Review open signup before launch. Start with server-side authorization and database ownership constraints. Defer row-level security until connection-pool isolation is designed and tested.
+Revised by the owner on 2026-12-25. Open Google OpenID Connect sign-in automatically provisions an isolated owner by issuer and subject. No invitation, email matching or domain restriction. Use signed access and rotating refresh JWTs in HttpOnly SameSite=Lax cookies with CSRF validation. Only the Google redirect handshake temporarily uses a servlet session. Keep a revocable grant per login in PostgreSQL and revoke it on refresh replay. This trades one indexed lookup per API request for immediate logout and suspension. Defer row-level security until the connection pool isolation design is validated.
 
 ### ADR-021: Events
 

@@ -1,7 +1,8 @@
 # Spendid — Development Progress
 
-**Last updated:** 2026-12-25<br>
-**Current phase:** Phase 2 verified. Phase 3 identity and access is next.<br>
+**Last updated:** 2026-12-26<br>
+**Current phase:** Phase 3 backend verified through Google's sign-in redirect. Live callback pending.<br>
+**Current working preference:** Focus on backend work. Leave frontend changes and testing for the later UI phase. Run checks affected by the current change and expand coverage when shared behavior changes.
 **Priority:** Complete the application efficiently. Learning sessions are deferred.  
 **Baseline inspected:** `main` at `f01577110a07eccf02306825eb47e538d075cfdb` (before this documentation consolidation).
 
@@ -18,9 +19,9 @@ This is the live implementation checkpoint. It is not a replacement for the requ
 | Backend dependencies | Declared | Web MVC, JPA, Security, Validation, Actuator, Flyway, PostgreSQL driver |
 | Database | Verified locally | infra/docker-compose.yml uses PostgreSQL 18 with persistent storage |
 | Backend configuration | Verified locally | application.yml has datasource, Flyway and Hibernate validation settings |
-| Frontend | Scaffolded | React + TypeScript + Vite starter; development health proxy only, no application screens |
-| Database migrations | Implemented | Flyway V1 core ledger and V2 posting constraints, tested on disposable PostgreSQL 18 |
-| Business services and API | Not implemented | Eight package boundaries exist. Business services, controllers and entities remain pending. |
+| Frontend | Scaffolded | Google sign-in and logout screen with same-origin API proxy |
+| Database migrations | Implemented | Flyway V1 core ledger, V2 posting constraints, V3 identity and V4 login grants, tested on disposable PostgreSQL 18 |
+| Services and API | Identity implemented | Open Google sign-in, access and refresh JWTs, revocation and owner resolution. Financial endpoints remain pending. |
 | Tests | Backend suite | PostgreSQL ledger integrity, rollback, concurrency, architecture and HTTP smoke tests |
 | CI/CD, production deployment | Not implemented | No workflow/deployment setup in inspected tree |
 
@@ -49,7 +50,7 @@ Flyway applies pending versions at application startup. The integration suite ru
 | 0 | Verify and harden foundation | Verified locally |
 | 1 | Backend structure, configuration and testing infrastructure | Verified locally with ArchUnit and isolated PostgreSQL 18 tests |
 | 2 | Finalize core chart of accounts, posting rules, schema, Flyway and integration tests | Database foundation implemented. See verification log. |
-| 3 | Identity, ownership and authentication | Pending |
+| 3 | Identity, ownership and authentication | Local OIDC flow passed. Live Google authorization reached sign-in. User consent and code exchange unverified. |
 | 4 | Accounts, categories and basic metadata | Pending; correct ownership and opening-balance behavior |
 | 5 | Transactions, ledger, transfers, corrections and cash-flow queries | Pending; atomic balanced postings, idempotency, audit and concurrency tests |
 | 6 | Shared-event accounting | Pending; approved contribution/collection, allocation and settlement semantics tested |
@@ -64,7 +65,7 @@ Build in small increments and adjust sequencing when justified. Test and secure 
 
 ## 4. Decisions and remaining work
 
-[ADR-001 through ADR-025](architecture-decisions.md) are accepted. Deferred cases remain future scope. Follow the [posting matrix](phase-2-ledger-review.md) for service-level validation and the migration scripts for database constraints. Phase 3 needs Google OpenID Connect credentials for live testing and a private invitation flow. Phase 4 provisions the chart. Phase 5 implements transaction services, application-side validation, retry responses and linked refunds. Test authorization using distinct authenticated users before exposing financial endpoints.
+[ADR-001 through ADR-025](architecture-decisions.md) are accepted. Deferred cases remain future scope. Follow the [posting matrix](phase-2-ledger-review.md) for service-level validation and the migration scripts for database constraints. See [Google sign-in](../README.md#10-google-sign-in-and-jwt-authentication) for live verification. Phase 4 provisions the chart. Phase 5 implements transaction services, application-side validation, retry responses and linked refunds. Test authorization using distinct authenticated users before exposing financial endpoints.
 
 ## 5. Handover log
 
@@ -85,7 +86,13 @@ Build in small increments and adjust sequencing when justified. Test and secure 
 
 - 2026-12-25: ADR-015 approved ledger-only openings, zero or positive. Added acceptance cases and [consolidated remaining proposals](phase-2-ledger-review.md#release-decisions) for owner review. No migrations or runtime changes. Next record approved choices and review the resulting schema before implementation.
 
-- 2026-12-25: Phase 2 on main. Finalized the remaining ADRs under delegated authority. Implemented Flyway V1 and V2. An initial reversal test exposed line-order dependence, corrected by matching inverse lines with multiplicity. Final `POSTGRES_PORT=1 ./mvnw -B -ntp clean verify` in backend passed all 27 tests (21 ledger/migration, 3 HTTP/database, 3 architecture). Verified fresh PostgreSQL 18 install, repeat migration, precision, owner constraints, category splits, atomic rollback, corrections and concurrent retries. The persistent development database was not migrated during this work. No live authentication or financial API tested. Next implement Phase 3 using ADR-020.
+- 2026-12-25: Phase 2 on main, committed as 164ddf3. Finalized the remaining ADRs under delegated authority. Implemented Flyway V1 and V2. An initial reversal test exposed line-order dependence, corrected by matching inverse lines with multiplicity. Final `POSTGRES_PORT=1 ./mvnw -B -ntp clean verify` in backend passed all 27 tests (21 ledger/migration, 3 HTTP/database, 3 architecture). Verified fresh PostgreSQL 18 install, repeat migration, precision, owner constraints, category splits, atomic rollback, corrections and concurrent retries. The persistent development database was not migrated during this work. No live authentication or financial API tested. Next implement Phase 3 using ADR-020.
+
+- 2026-12-25: Original Phase 3 design (superseded below). ADR-020 implemented through V3 and Spring Security. Private single-use invitations expire after seven days. First admission requires verified Gmail or Google Workspace. Signed local test tokens exercised the OAuth callback, invite races, replay, revoked and expired invites, owner-specific reads, session suspension and CSRF-protected logout. Backend clean verify passed 31 tests with POSTGRES_PORT=1 and disposable PostgreSQL 18. Frontend build and lint passed. No live Google credentials present. No migration applied to persistent development storage by these tests. Next verify live login when configured and proceed to Phase 4 account provisioning and owner-scoped APIs.
+
+- 2026-12-25: Owner revised ADR-020. Open Google sign-in provisions by issuer and subject. V4 preserves older identity links and adds rotating, revocable JWT grants. Replaced the starter screen with sign-in and logout. Backend clean verify passed 33 tests on isolated PostgreSQL 18, including local signed Google callbacks, concurrent provisioning, JWT expiry, invalid signatures, token substitution, refresh replay and logout. Frontend build, lint and a mocked client refresh/logout check passed. Live Google verification requires client credentials. Next verify live login and continue Phase 4.
+
+- 2026-12-26: Started the Google profile on loopback with local credentials. Confirmed Flyway V1–V4 successful in the persistent Compose database. The backend matched the configured client ID and callback, included state and nonce, and Google redirected to sign-in. Anonymous session access returned HTTP 401. No credentials recorded here. Live sign-in requires the account holder and the registered localhost:5173 callback. No frontend work or suite reruns. Next confirm the live callback and JWT issuance with the account holder before closing live verification.
 
 ## 6. Update format for later sessions
 

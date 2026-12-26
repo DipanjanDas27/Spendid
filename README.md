@@ -58,7 +58,7 @@ The application tracks financial information. It does not directly connect to ba
 
 ## 5. Implementation scope
 
-Follow the [delivery roadmap](docs/development-progress.md). [ADR-011 through ADR-025](docs/architecture-decisions.md#adr-011-inr-postings) define the first release. PostgreSQL enforces the [ledger rules](docs/phase-2-ledger-review.md) through [versioned migrations](backend/src/main/resources/db/migration). Product authentication, account provisioning and the posting API follow in subsequent phases.
+Follow the [delivery roadmap](docs/development-progress.md). [ADR-011 through ADR-025](docs/architecture-decisions.md#adr-011-inr-postings) define the first release. PostgreSQL enforces the [ledger rules](docs/phase-2-ledger-review.md) through [versioned migrations](backend/src/main/resources/db/migration). Google sign-in and automatic account creation are available with the Google profile. Financial account provisioning and the posting API follow in subsequent phases.
 
 Starting Spring Boot applies pending Flyway migrations to the configured database. Check the target before startup. Use the isolated test suite for migration verification.
 
@@ -125,9 +125,9 @@ curl -fsS http://localhost:8080/actuator/health
 curl -fsS http://localhost:5173/actuator/health
 ```
 
-Vite reads SERVER_PORT for the development health proxy. Keep secrets out of
-VITE_ variables. Spring uses a random password for the scaffold user on each
-startup unless SPENDID_DEV_PASSWORD is set. Product authentication follows in Phase 3.
+Vite reads SERVER_PORT for the development health, API and sign-in proxies.
+Keep secrets out of VITE_ variables. With the Google profile off, health is
+public and there is no interactive login or fallback password.
 Stop each server with Ctrl+C and stop the database with
 `docker compose --env-file .env -f infra/docker-compose.yml stop`.
 
@@ -145,3 +145,21 @@ disposable PostgreSQL 18 container on a random port. It needs neither the
 Compose database nor a local .env. Use `@ActiveProfiles("test")` and
 `@Import(PostgresTestConfiguration.class)` for new Spring integration tests.
 Run `./mvnw -Dtest=ModuleBoundaryTests test` for architecture checks alone.
+
+## 10. Google sign-in and JWT authentication
+
+First sign-in creates an isolated account. Returning users are matched by Google issuer and subject. No invitation or email allowlist is required by Spendid.
+
+1. Register a Google OAuth web client with the exact callback `http://localhost:5173/login/oauth2/code/google`. Google may limit access to test users while the client is in testing mode.
+2. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in the ignored root .env. Set SPENDID_JWT_KEY to a separate Base64-encoded random secret of at least 32 bytes. For a fresh setup generate it once with `openssl rand -base64 32`. Use different keys for development and production. Changing this key invalidates existing tokens.
+3. Start the database as in section 8. Run `(cd backend && ./mvnw spring-boot:run -Dspring-boot.run.profiles=google)` and `(cd frontend && npm run dev -- --strictPort)` in separate terminals. Open [Spendid](http://localhost:5173) and select **Continue with Google**. For a different origin, also change GOOGLE_REDIRECT_URI and register the matching callback.
+4. Use HTTPS and a trusted proxy configuration for deployment. Set SERVER_SERVLET_SESSION_COOKIE_SECURE=true for the temporary OAuth handshake. Only the redirect round trip uses a short servlet session. The application discards it at the callback.
+
+The API authenticates signed JWTs in host-only HttpOnly SameSite=Lax cookies scoped to /api. Token cookies require HTTPS outside loopback development. Google tokens never become Spendid access credentials. Access lasts up to ten minutes. Refresh rotates both cookies within a fixed 14-day window. Replaying a consumed refresh token revokes that login, including its access JWT. Other devices keep their own login grants. Coordinate refresh requests between tabs. A lost refresh response may require a fresh sign-in.
+
+- GET /api/auth/status reports login availability and refresh cookie presence only.
+- GET /api/session returns the authenticated owner and CSRF details.
+- GET /api/csrf returns the CSRF header name and value even after access expiry. Send the header on all mutations.
+- POST /api/refresh rotates cookies and POST /api/logout revokes the current login and clears cookies. Success returns 204.
+
+Setting external_identities.disabled_at suspends the owner and revokes all existing grants. Authentication requires an active grant on each request. Production operations should periodically purge expired grants. Keep signing keys, cookies and OAuth credentials out of logs and version control.

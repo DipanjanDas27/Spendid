@@ -38,7 +38,7 @@ The PostgreSQL design must:
 
 The authoritative physical definitions are in backend/src/main/resources/db/migration. V1 creates relations and indexes. V2 enforces immutable postings at commit. Later sections describe future feature tables. Do not create them until the corresponding phase.
 
-- users has a UUID and reporting time zone. Phase 3 adds external identity mapping (ADR-020).
+- V3 introduced external identities. V4 makes the legacy invitation reference optional and preserves existing owners. New users are provisioned by Google issuer and subject with concurrent first logins serialized. login_grants holds an owner, grant UUID, current refresh identifier and expiry/revocation times. No raw JWT is stored. Conditional rotation permits one use per refresh identifier. Replay revokes the grant. Disabling an identity revokes every grant for that owner.
 - ledger_accounts uses owner-scoped codes. BANK and CASH are debit-normal assets. Each financial_accounts row links uniquely to a matching asset kind and owner. GENERAL_INCOME and OPENING_EQUITY are credit-normal, GENERAL_EXPENSE debit-normal. Each system kind is unique per owner. Phase 4 provisions the chart.
 - categories supports nested same-kind, same-owner parents. Each categorized income or expense line carries one category. Exact splits are multiple lines. Unclassified lines remain visible in totals.
 - financial_transactions stores posted events only. Keep original and inverse, derive reversed status from reversal_of and link a replacement through replaces. No editable balance or status. Actor equals owner for current operations. Store a canonical request fingerprint and a unique owner, kind and idempotency key combination. Replay handling belongs to Phase 5.

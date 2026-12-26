@@ -21,6 +21,8 @@ Release one posts INR in whole paise only. Reject excess precision before postin
 
 ### 2.1 Identity and ownership
 
+On first Google sign-in, create one internal owner per issuer and subject. Email does not link accounts. Each login issues a pair of JWTs tied to one revocable grant. CurrentOwner.requireId() resolves the verified internal UUID for authenticated requests. Scope each read and write to that owner.
+
 Each user owns a private set of financial records in the shared deployment (ADR-013). An event participant or loan counterparty does not gain access to the owner's ledger by appearing in those records.
 
 **Responsibility:** User identity, ownership boundaries and authorization context.
