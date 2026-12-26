@@ -1,0 +1,209 @@
+package com.spendid.identity;
+
+import static java.util.UUID.randomUUID;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
+import com.spendid.PostgresTestConfiguration;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.oauth2.core.oidc.OidcIdToken;
+import org.springframework.test.context.ActiveProfiles;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+		"GOOGLE_CLIENT_ID=local-client", "GOOGLE_CLIENT_SECRET=test-only",
+		"SPENDID_JWT_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="})
+@ActiveProfiles({"test","google"})
+@Import(PostgresTestConfiguration.class)
+class AccountApiTests {
+	@LocalServerPort int port;
+	@Autowired TokenService tokens;
+	@Autowired ObjectMapper mapper;
+	@Autowired JdbcTemplate db;
+
+	private static final String BANK = """
+			{"name":"Savings","kind":"BANK","openedOn":"2025-01-01","currency":"INR","openingBalance":"500.01"}
+			""";
+	private static final String CASH = BANK.replace("BANK","CASH").replace("500.01","0");
+	private static final String CATEGORY = """
+			{"name":"Travel","kind":"EXPENSE"}
+			""";
+	private static final String ARCHIVE = """
+			{"name":"Archived","active":false}
+			""";
+	private final HttpClient http = HttpClient.newHttpClient();
+	private Client alice;
+	private Client bob;
+
+	private record Client(UUID id, String cookies, String csrf) {}
+
+	private URI uri(String path) {
+		return URI.create("http://localhost:" + port + "/api/" + path);
+	}
+
+	private Client signIn() throws Exception {
+		var subject = randomUUID().toString();
+		var claims = Map.<String,Object>of("iss","https://accounts.google.com", "sub",subject);
+		var login = tokens.login(new OidcIdToken("local", Instant.now(), Instant.now().plusSeconds(60), claims));
+		var csrf = http.send(HttpRequest.newBuilder(uri("csrf")).build(), HttpResponse.BodyHandlers.ofString());
+		var cookies = csrf.headers().firstValue("set-cookie").orElseThrow().split(";")[0]
+				+ "; spendid_access=" + login.access();
+		var id = db.queryForObject("select user_id from external_identities where subject=?", UUID.class, subject);
+		return new Client(id, cookies, mapper.readTree(csrf.body()).path("csrfToken").asString());
+	}
+
+	@BeforeEach
+	void owners() throws Exception {
+		alice = signIn();
+		bob = signIn();
+	}
+
+	private JsonNode call(Client client, String path, String method, UUID key, String body, int expected) throws Exception {
+		var request = HttpRequest.newBuilder(uri(path)).header("Cookie", client.cookies());
+		if (!method.equals("GET")) {
+			request.header("Idempotency-Key", key.toString()).header("X-XSRF-TOKEN", client.csrf())
+					.header("Content-Type","application/json").method(method, HttpRequest.BodyPublishers.ofString(body));
+		}
+		var response = http.send(request.build(), HttpResponse.BodyHandlers.ofString());
+		assertThat(response.statusCode()).as("%s %s: %s", method, path, response.body()).isEqualTo(expected);
+		return mapper.readTree(response.body());
+	}
+
+	private JsonNode get(Client client, String path) throws Exception {
+		return call(client, path, "GET", randomUUID(), "", 200);
+	}
+
+	private String create(Client user, String path, UUID key, String body) throws Exception {
+		return call(user, path, "POST", key, body, 201).path("id").asString();
+	}
+
+	private int count(String table) {
+		return db.queryForObject("select count(*) from " + table + " where user_id=?", Integer.class, alice.id());
+	}
+
+	@Test
+	void openingsAreAtomicBalancedAndCountedOnce() throws Exception {
+		var key = randomUUID();
+		var id = create(alice, "accounts", key, BANK);
+		assertThat(create(alice, "accounts", key, BANK)).isEqualTo(id);
+		call(alice, "accounts","POST", key, CASH, 409);
+		create(alice, "accounts", randomUUID(), CASH);
+		assertThat(count("ledger_accounts")).isEqualTo(5);
+		assertThat(count("financial_transactions")).isOne();
+		assertThat(count("journal_entries")).isOne();
+		assertThat(count("journal_lines")).isEqualTo(2);
+		assertThat(db.queryForObject("""
+				select count(*) from journal_lines l join ledger_accounts a on a.id=l.ledger_account_id
+				where l.user_id=? and ((a.kind='OPENING_EQUITY' and l.credit_amount=500.01)
+					or (a.kind='BANK' and l.debit_amount=500.01))
+				""", Integer.class, alice.id())).isEqualTo(2);
+		var account = get(alice, "accounts/" + id);
+		assertThat(account.path("balance").isString()).isTrue();
+		assertThat(account.path("balance").asString()).isEqualTo("500.01");
+		assertThat(account.path("currency").asString()).isEqualTo("INR");
+		call(alice,"accounts/" + id,"PUT",randomUUID(),ARCHIVE,200);
+		assertThat(get(alice,"accounts/" + id).path("active").asBoolean()).isFalse();
+		assertThat(get(alice,"accounts").path("totalBalance").asString()).isEqualTo("500.01");
+	}
+
+	@Test
+	void rejectsUnsafeInputsBeforeWriting() throws Exception {
+		for (var value : List.of("-1", "1.000", "1.001", "NaN", "1e2", "1000000000000000")) {
+			call(alice, "accounts", "POST", randomUUID(), BANK.replace("500.01", value), 400);
+		}
+		for (var body : List.of(BANK.replace("\"500.01\"", "123.45"), BANK.replace("INR","USD"),
+				BANK.replace("2025", "2999"), BANK.replace("Savings","  "), BANK.replace("BANK","OTHER"),
+				BANK.replace("\"BANK\"", "1"),
+				BANK.replace("{","{\"userId\":\"" + bob.id() + "\","))) {
+			call(alice, "accounts", "POST", randomUUID(), body, 400);
+		}
+		assertThat(count("ledger_accounts")).isZero();
+		assertThat(count("command_receipts")).isZero();
+	}
+
+	@Test
+	void separatesOwnerReadsWritesAndRetries() throws Exception {
+		var key = randomUUID();
+		var id = create(alice,"accounts",key,BANK);
+		assertThat(create(bob,"accounts",key,CASH)).isNotEqualTo(id);
+		call(bob,"accounts/" + id,"GET",key,"",404);
+		call(bob,"accounts/" + id,"PUT",key,ARCHIVE,404);
+		assertThat(get(bob,"accounts").path("totalBalance").asString()).isEqualTo("0.00");
+		assertThat(get(alice,"accounts/" + id).path("active").asBoolean()).isTrue();
+	}
+
+	@Test
+	void categoriesAndPayeesNeverPostCash() throws Exception {
+		var parent = create(alice,"categories",randomUUID(),CATEGORY);
+		var child = CATEGORY.replace("{", "{\"parentId\":\"" + parent + "\",");
+		create(alice,"categories",randomUUID(),child);
+		call(alice,"categories","POST",randomUUID(),child.replace("EXPENSE","INCOME"),400);
+		call(bob,"categories","POST",randomUUID(),child,404);
+		call(bob,"categories/" + parent,"PUT",randomUUID(),ARCHIVE,404);
+		call(alice,"categories/" + parent,"PUT",randomUUID(),ARCHIVE,200);
+		call(alice,"categories","POST",randomUUID(),child,400);
+		var payee = create(alice,"payees",randomUUID(),"{\"name\":\"Shop\",\"type\":\"Merchant\"}");
+		call(bob,"payees/" + payee,"PUT",randomUUID(),ARCHIVE,404);
+		call(alice,"payees/" + payee,"PUT",randomUUID(),ARCHIVE,200);
+		assertThat(get(alice,"payees").get(0).path("active").asBoolean()).isFalse();
+		assertThat(get(alice,"categories").size()).isEqualTo(2);
+		assertThat(get(bob,"categories").size()).isZero();
+		assertThat(get(bob,"payees").size()).isZero();
+		assertThat(count("ledger_accounts")).isZero();
+		assertThat(count("journal_entries")).isZero();
+	}
+
+	@Test
+	void failedPostingRollsBackAccountChartAndReceipt() throws Exception {
+		var key = randomUUID();
+		var request = BANK.replace("500.01", "1234.56");
+		db.execute("alter table journal_lines add constraint simulate_failure check (debit_amount <> 1234.56) not valid");
+		try {
+			var result = http.send(HttpRequest.newBuilder(uri("accounts"))
+					.header("Cookie", alice.cookies()).header("X-XSRF-TOKEN", alice.csrf())
+					.header("Idempotency-Key", key.toString()).header("Content-Type", "application/json")
+					.POST(HttpRequest.BodyPublishers.ofString(request)).build(), HttpResponse.BodyHandlers.ofString());
+			assertThat(result.statusCode()).isEqualTo(500);
+			assertThat(result.body()).doesNotContain("simulate_failure", "1234.56", "journal_lines");
+			for (String table : List.of("ledger_accounts", "financial_accounts", "command_receipts",
+					"financial_transactions", "journal_entries", "journal_lines")) {
+				assertThat(count(table)).isZero();
+			}
+		}
+		finally {
+			db.execute("alter table journal_lines drop constraint simulate_failure");
+		}
+		create(alice, "accounts", key, request);
+		assertThat(count("financial_accounts")).isOne();
+	}
+
+	@Test
+	void competingRetriesReturnOneResource() throws Exception {
+		var key = randomUUID();
+		try (var pool = Executors.newFixedThreadPool(2)) {
+			var a = pool.submit(() -> create(alice,"accounts",key,BANK));
+			var b = pool.submit(() -> create(alice,"accounts",key,BANK));
+			assertThat(a.get(15,TimeUnit.SECONDS)).isEqualTo(b.get(15,TimeUnit.SECONDS));
+		}
+		assertThat(count("financial_accounts")).isOne();
+		assertThat(count("financial_transactions")).isOne();
+		assertThat(count("ledger_accounts")).isEqualTo(4);
+	}
+}

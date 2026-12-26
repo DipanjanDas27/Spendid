@@ -58,7 +58,7 @@ The application tracks financial information. It does not directly connect to ba
 
 ## 5. Implementation scope
 
-Follow the [delivery roadmap](docs/development-progress.md). [ADR-011 through ADR-025](docs/architecture-decisions.md#adr-011-inr-postings) define the first release. PostgreSQL enforces the [ledger rules](docs/phase-2-ledger-review.md) through [versioned migrations](backend/src/main/resources/db/migration). Google sign-in and automatic account creation are available with the Google profile. Financial account provisioning and the posting API follow in subsequent phases.
+Follow the [delivery roadmap](docs/development-progress.md). [ADR-011 through ADR-025](docs/architecture-decisions.md#adr-011-inr-postings) define the first release. PostgreSQL enforces the [ledger rules](docs/phase-2-ledger-review.md) through [versioned migrations](backend/src/main/resources/db/migration). Google sign-in and automatic account creation are available with the Google profile. The [accounts and catalog API](docs/phase-4-accounts.md) provisions bank and cash accounts and posts opening balances. General transaction posting follows in Phase 5.
 
 Starting Spring Boot applies pending Flyway migrations to the configured database. Check the target before startup. Use the isolated test suite for migration verification.
 

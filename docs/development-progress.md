@@ -1,7 +1,7 @@
 # Spendid — Development Progress
 
 **Last updated:** 2026-12-26<br>
-**Current phase:** Phase 3 backend verified through Google's sign-in redirect. Live callback pending.<br>
+**Current phase:** Phase 4 backend verified. Phase 5 is next. Live Google consent and callback deferred until project completion.<br>
 **Current working preference:** Focus on backend work. Leave frontend changes and testing for the later UI phase. Run checks affected by the current change and expand coverage when shared behavior changes.
 **Priority:** Complete the application efficiently. Learning sessions are deferred.  
 **Baseline inspected:** `main` at `f01577110a07eccf02306825eb47e538d075cfdb` (before this documentation consolidation).
@@ -20,8 +20,8 @@ This is the live implementation checkpoint. It is not a replacement for the requ
 | Database | Verified locally | infra/docker-compose.yml uses PostgreSQL 18 with persistent storage |
 | Backend configuration | Verified locally | application.yml has datasource, Flyway and Hibernate validation settings |
 | Frontend | Scaffolded | Google sign-in and logout screen with same-origin API proxy |
-| Database migrations | Implemented | Flyway V1 core ledger, V2 posting constraints, V3 identity and V4 login grants, tested on disposable PostgreSQL 18 |
-| Services and API | Identity implemented | Open Google sign-in, access and refresh JWTs, revocation and owner resolution. Financial endpoints remain pending. |
+| Database migrations | Implemented | Flyway V1 core ledger, V2 posting constraints, V3 identity, V4 login grants and V5 payees and command receipts, tested on disposable PostgreSQL 18 |
+| Services and API | Identity, accounts and catalog implemented | Open Google sign-in, access and refresh JWTs, revocation and owner resolution. [Account balances, opening postings, categories and payees](phase-4-accounts.md). |
 | Tests | Backend suite | PostgreSQL ledger integrity, rollback, concurrency, architecture and HTTP smoke tests |
 | CI/CD, production deployment | Not implemented | No workflow/deployment setup in inspected tree |
 
@@ -51,7 +51,7 @@ Flyway applies pending versions at application startup. The integration suite ru
 | 1 | Backend structure, configuration and testing infrastructure | Verified locally with ArchUnit and isolated PostgreSQL 18 tests |
 | 2 | Finalize core chart of accounts, posting rules, schema, Flyway and integration tests | Database foundation implemented. See verification log. |
 | 3 | Identity, ownership and authentication | Local OIDC flow passed. Live Google authorization reached sign-in. User consent and code exchange unverified. |
-| 4 | Accounts, categories and basic metadata | Pending; correct ownership and opening-balance behavior |
+| 4 | Accounts, categories and basic metadata | Verified on isolated PostgreSQL 18 with authenticated HTTP requests |
 | 5 | Transactions, ledger, transfers, corrections and cash-flow queries | Pending; atomic balanced postings, idempotency, audit and concurrency tests |
 | 6 | Shared-event accounting | Pending; approved contribution/collection, allocation and settlement semantics tested |
 | 7 | Lending and borrowing | Pending; correct receivable/liability, principal/interest and settlement behavior |
@@ -65,7 +65,7 @@ Build in small increments and adjust sequencing when justified. Test and secure 
 
 ## 4. Decisions and remaining work
 
-[ADR-001 through ADR-025](architecture-decisions.md) are accepted. Deferred cases remain future scope. Follow the [posting matrix](phase-2-ledger-review.md) for service-level validation and the migration scripts for database constraints. See [Google sign-in](../README.md#10-google-sign-in-and-jwt-authentication) for live verification. Phase 4 provisions the chart. Phase 5 implements transaction services, application-side validation, retry responses and linked refunds. Test authorization using distinct authenticated users before exposing financial endpoints.
+[ADR-001 through ADR-025](architecture-decisions.md) are accepted. Deferred cases remain future scope. Follow the [posting matrix](phase-2-ledger-review.md) for service-level validation and the migration scripts for database constraints. See [Google sign-in](../README.md#10-google-sign-in-and-jwt-authentication) for live verification. The first account provisions the chart. Phase 5 implements transaction services, application-side validation, retry responses and linked refunds. Test authorization using distinct authenticated users before exposing financial endpoints.
 
 ## 5. Handover log
 
@@ -93,6 +93,8 @@ Build in small increments and adjust sequencing when justified. Test and secure 
 - 2026-12-25: Owner revised ADR-020. Open Google sign-in provisions by issuer and subject. V4 preserves older identity links and adds rotating, revocable JWT grants. Replaced the starter screen with sign-in and logout. Backend clean verify passed 33 tests on isolated PostgreSQL 18, including local signed Google callbacks, concurrent provisioning, JWT expiry, invalid signatures, token substitution, refresh replay and logout. Frontend build, lint and a mocked client refresh/logout check passed. Live Google verification requires client credentials. Next verify live login and continue Phase 4.
 
 - 2026-12-26: Started the Google profile on loopback with local credentials. Confirmed Flyway V1–V4 successful in the persistent Compose database. The backend matched the configured client ID and callback, included state and nonce, and Google redirected to sign-in. Anonymous session access returned HTTP 401. No credentials recorded here. Live sign-in requires the account holder and the registered localhost:5173 callback. No frontend work or suite reruns. Next confirm the live callback and JWT issuance with the account holder before closing live verification.
+
+- 2026-12-26: Phase 3 backend committed as 78ae022. Owner deferred live Google login until project completion. Phase 4 implemented owner-scoped accounts, ledger-derived INR balances, atomic opening postings, categories, payees and retry receipts. All 6 AccountApiTests and 3 ModuleBoundaryTests passed. Coverage includes owner isolation, precision, zero and positive openings, concurrent retries and recovery after a forced database failure. Fixed the failure response so it returns 500 without exposing SQL. Used disposable PostgreSQL 18 only. V5 will apply on the next development backend startup. Frontend and unrelated suites untouched. Next implement Phase 5 income and expense postings against the approved matrix.
 
 ## 6. Update format for later sessions
 

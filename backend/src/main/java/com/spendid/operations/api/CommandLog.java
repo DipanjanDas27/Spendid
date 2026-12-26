@@ -1,0 +1,15 @@
+package com.spendid.operations.api;
+
+import java.util.UUID;
+import java.util.function.Consumer;
+
+public interface CommandLog {
+	enum Operation {
+		CREATE_ACCOUNT, UPDATE_ACCOUNT, CREATE_CATEGORY, UPDATE_CATEGORY, CREATE_PAYEE, UPDATE_PAYEE
+	}
+
+	record Result(UUID id) {}
+
+	/** The caller owns the transaction. Only the first attempt runs the mutation. */
+	Result execute(Operation operation, UUID key, UUID resourceId, Object request, Consumer<byte[]> mutation);
+}

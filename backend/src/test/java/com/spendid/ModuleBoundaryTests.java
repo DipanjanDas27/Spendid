@@ -14,7 +14,7 @@ import org.springframework.data.repository.Repository;
 class ModuleBoundaryTests {
 
 	private static final List<String> MODULES = List.of("identity", "accounts", "transactions",
-			"sharedevents", "lending", "virtualfunds", "imports", "reporting");
+			"sharedevents", "lending", "virtualfunds", "imports", "reporting", "operations");
 
 	private static final JavaClasses PRODUCTION = new ClassFileImporter()
 			.withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)

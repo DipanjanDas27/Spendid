@@ -39,9 +39,9 @@ The PostgreSQL design must:
 The authoritative physical definitions are in backend/src/main/resources/db/migration. V1 creates relations and indexes. V2 enforces immutable postings at commit. Later sections describe future feature tables. Do not create them until the corresponding phase.
 
 - V3 introduced external identities. V4 makes the legacy invitation reference optional and preserves existing owners. New users are provisioned by Google issuer and subject with concurrent first logins serialized. login_grants holds an owner, grant UUID, current refresh identifier and expiry/revocation times. No raw JWT is stored. Conditional rotation permits one use per refresh identifier. Replay revokes the grant. Disabling an identity revokes every grant for that owner.
-- ledger_accounts uses owner-scoped codes. BANK and CASH are debit-normal assets. Each financial_accounts row links uniquely to a matching asset kind and owner. GENERAL_INCOME and OPENING_EQUITY are credit-normal, GENERAL_EXPENSE debit-normal. Each system kind is unique per owner. Phase 4 provisions the chart.
+- ledger_accounts uses owner-scoped codes. BANK and CASH are debit-normal assets. Each financial_accounts row links uniquely to a matching asset kind and owner. GENERAL_INCOME and OPENING_EQUITY are credit-normal, GENERAL_EXPENSE debit-normal. Each system kind is unique per owner. Creating the first financial account provisions these system accounts atomically.
 - categories supports nested same-kind, same-owner parents. Each categorized income or expense line carries one category. Exact splits are multiple lines. Unclassified lines remain visible in totals.
-- financial_transactions stores posted events only. Keep original and inverse, derive reversed status from reversal_of and link a replacement through replaces. No editable balance or status. Actor equals owner for current operations. Store a canonical request fingerprint and a unique owner, kind and idempotency key combination. Replay handling belongs to Phase 5.
+- financial_transactions stores posted events only. Keep original and inverse, derive reversed status from reversal_of and link a replacement through replaces. No editable balance or status. Actor equals owner for current operations. Store a canonical request fingerprint and a unique owner, kind and idempotency key combination. V5 command_receipts stores a request fingerprint and result UUID per owner, operation and request key in the same transaction as each account or catalog write. This also covers zero openings without a financial transaction.
 - journal_entries shares the transaction UUID. Insert the transaction, journal and journal_lines within one database transaction, in that order. The database stamps the inserting transaction ID to prevent later appends. Deferred checks require a nonempty balanced journal and enforce posting shapes. Reversals match the original multiset of lines with debit and credit exchanged. Replacement and reversal commit together.
 - Positive openings link to the financial account once on its opening date. Zero requires no journal. Amounts use the inr_amount domain over NUMERIC with scale and range checks. No automatic rounding. All monetary rows are INR.
 - Effective dates follow the owner's time zone. Audit timestamps use TIMESTAMPTZ. Financial transaction, journal and line history is append-only. Restrict production runtime privileges to necessary DML, excluding TRUNCATE and DDL.
@@ -49,17 +49,9 @@ The authoritative physical definitions are in backend/src/main/resources/db/migr
 
 ## 4. Additional transaction metadata
 
-Payees and attachments below are future extensions. Apply same-owner constraints and protected storage access.
+### 4.4 `payees` and metadata (V5)
 
-### 4.4 `payees` table
-
-```sql
-id           UUID PRIMARY KEY
-user_id      UUID NOT NULL REFERENCES users(id)
-name         VARCHAR(200) NOT NULL
-payee_type   VARCHAR(30) NULL
-created_at   TIMESTAMPTZ NOT NULL
-```
+Payees have a UUID primary key, owner, nonblank name, optional payee_type (up to 30 characters), is_active flag and creation/update timestamps. The unique (user_id, id) pair supports same-owner references. V5 also tracks updated_at on financial accounts and categories. Attachments remain future scope.
 
 ### 4.5 `transaction_attachments` table
 

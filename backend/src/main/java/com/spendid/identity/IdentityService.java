@@ -1,5 +1,6 @@
 package com.spendid.identity;
 
+import java.time.LocalDate;
 import java.util.UUID;
 
 import com.spendid.identity.api.CurrentOwner;
@@ -48,6 +49,12 @@ class IdentityService implements CurrentOwner {
 		db.update("insert into external_identities(user_id, issuer, subject) values (?, ?, ?)",
 				owner, GOOGLE, subject);
 		return owner;
+	}
+
+	@Override
+	public LocalDate today() {
+		return db.queryForObject("select (current_timestamp at time zone time_zone)::date from users where id=?",
+				LocalDate.class, requireId());
 	}
 
 	@Override

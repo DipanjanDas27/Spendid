@@ -1,0 +1,104 @@
+package com.spendid.accounts;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+import java.util.regex.Pattern;
+
+import com.spendid.accounts.AccountModels.Account;
+import com.spendid.accounts.AccountModels.Create;
+import com.spendid.accounts.AccountModels.Overview;
+import com.spendid.accounts.AccountModels.Update;
+import com.spendid.identity.api.CurrentOwner;
+import com.spendid.operations.api.CommandLog;
+import com.spendid.operations.api.CommandLog.Operation;
+import com.spendid.operations.api.CommandLog.Result;
+import com.spendid.transactions.api.AccountLedger;
+import com.spendid.transactions.api.AccountLedger.Asset;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+@Service
+class AccountService {
+	private static final Pattern INR = Pattern.compile("[0-9]{1,15}([.][0-9]{1,2})?");
+	private final CurrentOwner owner;
+	private final JdbcTemplate db;
+	private final AccountLedger ledger;
+	private final CommandLog commands;
+
+	AccountService(CurrentOwner owner, JdbcTemplate db, AccountLedger ledger, CommandLog commands) {
+		this.owner = owner;
+		this.db = db;
+		this.ledger = ledger;
+		this.commands = commands;
+	}
+
+	@Transactional
+	public Result create(UUID key, Create body) {
+		var user = owner.requireId();
+		if (!body.openingBalance().isString() || !INR.matcher(body.openingBalance().asString()).matches()) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Use a nonnegative INR decimal string with up to two paise digits");
+		}
+		var amount = new BigDecimal(body.openingBalance().asString()).setScale(2);
+		var id = UUID.randomUUID();
+		var payload = List.of(body.name().strip(), body.kind().name(), body.openedOn().toString(), amount.toPlainString());
+		return commands.execute(Operation.CREATE_ACCOUNT, key, id, payload, fingerprint -> {
+			if (body.openedOn().isAfter(owner.today()) || body.openedOn().getYear() < 1) {
+				throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid account opening date");
+			}
+			var asset = ledger.createAsset(body.kind());
+			db.update("""
+					insert into financial_accounts(id,user_id,ledger_account_id,kind,name,opened_on)
+					values (?,?,?,?,?,?)
+					""", id, user, asset, body.kind().name(), body.name().strip(), body.openedOn());
+			if (amount.signum() > 0) {
+				ledger.postOpening(id, asset, body.openedOn(), amount, key, fingerprint);
+			}
+		});
+	}
+
+	@Transactional
+	public Result update(UUID id, UUID key, Update body) {
+		var user = owner.requireId();
+		return commands.execute(Operation.UPDATE_ACCOUNT, key, id, List.of(id, body), ignored -> {
+			int changed = db.update("""
+					update financial_accounts set name=?, is_active=?, updated_at=clock_timestamp()
+					where user_id=? and id=?
+					""", body.name().strip(), body.active(), user, id);
+			if (changed == 0) {
+				throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+			}
+		});
+	}
+
+	@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+	public Overview list() {
+		var accounts = load(null);
+		var total = accounts.stream().map(a -> new BigDecimal(a.balance())).reduce(BigDecimal.ZERO, BigDecimal::add);
+		return new Overview(accounts, "INR", total.setScale(2).toPlainString());
+	}
+
+	@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+	public Account get(UUID id) {
+		return load(id).stream().findFirst().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+	}
+
+	private List<Account> load(@org.jspecify.annotations.Nullable UUID id) {
+		var balances = ledger.balances();
+		return db.query("""
+				select id,name,kind,opened_on,is_active,currency_code,ledger_account_id
+				from financial_accounts where user_id=? and (?::uuid is null or id=?)
+				order by created_at,id
+				""", (rs, row) -> {
+			var balance = balances.getOrDefault(rs.getObject("ledger_account_id", UUID.class), BigDecimal.ZERO);
+			return new Account(rs.getObject("id", UUID.class), rs.getString("name"), Asset.valueOf(rs.getString("kind")),
+					rs.getObject("opened_on", LocalDate.class), rs.getBoolean("is_active"), rs.getString("currency_code"),
+					balance.setScale(2).toPlainString(), balance.signum() < 0);
+		}, owner.requireId(), id, id);
+	}
+}
