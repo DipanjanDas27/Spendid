@@ -1,7 +1,7 @@
 # Spendid — Development Progress
 
 **Last updated:** 2026-12-27<br>
-**Current phase:** Phase 8 underway. Virtual funds verified. Category budgets next. Live Google consent and callback deferred until project completion.<br>
+**Current phase:** Phase 8 backend verified. Phase 9 statement imports next. Live Google consent and callback deferred until project completion.<br>
 **Current working preference:** Focus on backend work. Leave frontend changes and testing for the later UI phase. Run checks affected by the current change and expand coverage when shared behavior changes.
 **Priority:** Complete the application efficiently. Learning sessions are deferred.  
 **Baseline inspected:** `main` at `f01577110a07eccf02306825eb47e538d075cfdb` (before this documentation consolidation).
@@ -20,7 +20,7 @@ This is the live implementation checkpoint. It is not a replacement for the requ
 | Database | Verified locally | infra/docker-compose.yml uses PostgreSQL 18 with persistent storage |
 | Backend configuration | Verified locally | application.yml has datasource, Flyway and Hibernate validation settings |
 | Frontend | Scaffolded | Google sign-in and logout screen with same-origin API proxy |
-| Database migrations | Implemented | Flyway V1 core ledger, V2 posting constraints, V3 identity, V4 login grants, V5 payees and command receipts, V6 manual postings, V7 merchant refunds, V8 shared events, V9 event expenses, V10 settlements, V11 loan movements, V12 loan schedules and V13 funds, tested on disposable PostgreSQL 18 |
+| Database migrations | Implemented | Flyway V1 core ledger, V2 posting constraints, V3 identity, V4 login grants, V5 payees and command receipts, V6 manual postings, V7 merchant refunds, V8 shared events, V9 event expenses, V10 settlements, V11 loan movements, V12 loan schedules, V13 funds and V14 category budgets, tested on disposable PostgreSQL 18 |
 | Services and API | Identity, accounts, catalog, posting, refunds and transaction queries implemented | Open Google sign-in, access and refresh JWTs, revocation and owner resolution. [Account balances, opening postings, categories and payees](phase-4-accounts.md). |
 | Tests | Backend suite | PostgreSQL ledger integrity, rollback, concurrency, architecture and HTTP smoke tests |
 | CI/CD, production deployment | Not implemented | No workflow/deployment setup in inspected tree |
@@ -55,7 +55,7 @@ Flyway applies pending versions at application startup. The integration suite ru
 | 5 | Transactions, ledger, transfers, corrections and cash-flow queries | Verified on PostgreSQL 18. [Posting, corrections, refunds, history and cash flow](phase-5-transactions.md). |
 | 6 | Shared-event accounting | Verified on PostgreSQL 18. [Events, shared expenses, contributions, settlements and outstanding balances](phase-6-shared-events.md). |
 | 7 | Lending and borrowing | [Loan posting, repayments, schedules and party balances](phase-7-loans.md) verified on PostgreSQL 18. |
-| 8 | Virtual funds and category budgets | [Virtual funds](phase-8-funds.md) verified. Category budgets pending. |
+| 8 | Virtual funds and category budgets | [Virtual funds and monthly category budgets](phase-8-funds.md) verified on PostgreSQL 18. |
 | 9 | Statement imports and duplicate review | Pending; provenance, matching, confirmation and safe retry tested |
 | 10 | Reporting and complete React application | Pending; required views, workflows and API integration tested |
 | 11 | External LLM-assisted classification and insights | Pending; authorized confirmation and privacy boundaries enforced |
@@ -122,6 +122,8 @@ Build in small increments and adjust sequencing when justified. Test and secure 
 - 2026-12-27: Phase 7 complete after 280faa9. Added V12 optional principal schedules, oldest-due-first allocation, loan detail and separate party-level outstanding and overdue balances. Targeted PostgreSQL 18 checks passed 11 tests (four schedule, six loan and repeat migration). Verified namesake isolation, early payments and overdue amounts, schedule rollback, interest after payoff and no schedule cash effect. Corrections deferred by owner. No frontend or persistent database changes. Next review ADR-023 for Phase 8 virtual funds and category budgets.
 
 - 2026-12-27: After 2e43b51, implemented V13 pooled funds, targets, allocation history, releases, paired reallocations and shortfalls under ADR-023. Five FundApiTests and repeat migration passed on disposable PostgreSQL 18. Covered concurrent over-allocation, forced rollback, direct constraints, owner isolation and real spending. Next add category budgets.
+
+- 2026-12-27: Phase 8 backend complete after b555dd8. Added V14 monthly category limits, descendant rollups, net refund treatment and live 80% and 100% API alerts. Targeted verification passed four budget HTTP tests, one repeat migration and three module checks. No full suite, frontend tests or persistent database changes. Next review ADR-024 for Phase 9 staged statement imports and duplicate review.
 
 ## 6. Update format for later sessions
 

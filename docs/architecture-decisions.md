@@ -204,6 +204,8 @@ Pool posted bank and cash balances per owner. Block new allocations above availa
 
 **2026-12-27 delegated fund policy.** Targets measure progress without capping savings. Movements take effect today in the owner’s time zone. A positive unallocated amount and a shortfall are mutually exclusive. During a shortfall, permit releases and paired reallocations without creating new allocations.
 
+**2026-12-27 delegated budget policy.** Include descendant categories in each parent limit. Report overlapping budgets separately without aggregating them. Use net expense debits less credits on effective dates, including refunds when received, so spending may be negative. Evaluate thresholds exactly against the current month’s limit, without carrying balances forward.
+
 ### ADR-024: Imports and reconciliation
 
 Start with bank-neutral configurable CSV and XLSX mapping and manual statement reconciliation. Defer PDF and bank-specific parsers. Reopen identical batches for the same owner and account. Preserve raw rows and audit normalized edits. Use source IDs where available plus account, amount, direction, date and reference evidence. Review overlapping imports, manual matches and paired transfer sides. Link existing movements without reposting. Show unresolved differences.

@@ -192,6 +192,7 @@ Example: if a user has ₹50,000 in a bank account and allocates ₹10,000 to an
 Allocation, release and reallocation must not create income or expense or change actual cash/bank balances.
 
 Pool posted bank and cash per owner. Prevent negative allocations and over-allocation. Report shortfalls after actual spending. Monthly category budgets warn at 80% and 100% without blocking payments or carrying limits forward.
+Parent limits include descendant spending. Compare each budget independently against monthly net expense postings. Refunds reduce spending in their receipt month. Alerts are calculated when budgets are read (ADR-023).
 
 ### 4.6 Statement import and duplicate prevention
 

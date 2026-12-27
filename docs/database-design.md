@@ -152,6 +152,10 @@ virtual_funds stores a private name and optional positive INR target. The fund_b
 
 Fund mutations lock the owner pool exclusively. Journal inserts take the corresponding shared transaction lock. PostgreSQL checks available posted assets on allocation and prevents negative fund balances. Real spending never depends on the allocation total. See [fund operations](phase-8-funds.md).
 
+### 7.2 Category budgets (V14)
+
+category_budgets stores immutable positive monthly INR limit revisions. A same-owner expense-category foreign key and month-start check protect scope. Writes lock the category before inserting a revision. Reads select the newest revision for each category and month. The transactions module sums signed expense lines and rolls each categorized total up the hierarchy. No budget balance or alert is independently stored.
+
 ## 8. Import and review tables
 
 Batch identity includes the owner, financial account and file fingerprint. Reopen an identical batch for the same account (ADR-024).

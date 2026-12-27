@@ -21,3 +21,13 @@ Use authenticated requests with CSRF protection and a fresh UUID Idempotency-Key
 ```
 
 All amounts are positive INR decimal strings. No fund action posts cash, income or expense. Insufficient money returns 409. Real spending may reduce pooled cash below allocations. The shortfall is the excess of allocations over posted cash. A release reduces allocations. Moving money between funds preserves the total and cannot by itself clear a shortfall.
+
+## Monthly category budgets
+
+PUT `/api/budgets/2026-12/{categoryId}` with `{"currency":"INR","amount":"1000.00"}` to set a limit on an active expense category. Supply a fresh idempotency key for each change. The response identifies the revision. Replaying an older key returns the original revision ID without changing the current limit.
+
+GET `/api/budgets?month=2026-12` for the selected month or omit month for the current owner-local month. Each limit applies only to its calendar month. A parent includes spending in descendant categories. Read overlapping limits separately. Summing them would count some expenses more than once.
+
+Each row shows limit, net spent, remaining, overBudget and the highest current alert. The API returns NONE below 80%, AT_80_PERCENT from 80% up to 100%, and AT_100_PERCENT at or above 100%. Comparisons are exact, without rounding a displayed percentage. These are live API alerts, with no external notifications. Expenses remain recordable at every threshold.
+
+Only classified personal expense postings count. A shared bill contributes the owner's categorized share. Refunds reduce usage in the month received. For instance, an INR 10 refund in a month with no other spending shows spent of -10.00 and remaining of 60.00 on a 50.00 budget. This does not create cash or increase any later month's limit. Archived categories retain history. Corrections restate the original period.

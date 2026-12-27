@@ -117,6 +117,8 @@ A fund allocation movement changes the logical allocation balance only. It does 
 
 A reallocation between funds should be represented as one logical operation with source and destination allocation effects, or as a paired set of movements linked by a common operation identifier. It must be atomic and must not change actual cash.
 
+Category budgets measure spending separately from virtual funds. A monthly expense-category limit includes descendant categories and uses net expense postings in that month. Overlapping limits must not be added together.
+
 ### 2.7 Imports
 
 **Responsibility:** Stage external statement data and safely convert reviewed source rows into canonical transactions.
