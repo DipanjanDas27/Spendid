@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'react'
 import { useForm, useFieldArray, useWatch } from 'react-hook-form'
 import { X, Trash2 } from 'lucide-react'
-import { api, today, type Workspace, type RecordItem } from './store'
-import { command, type Fields, type Editor } from './commands'
+import { api } from '../../services/api'
+import { today } from '../../lib/format'
+import { type Workspace, type RecordItem } from '../../types/workspace'
+import { command, type Fields, type Editor } from '../../services/commands'
 
 const names = { accounts: 'account', categories: 'category', payees: 'payee' }
 const decimal = '[0-9]{1,15}([.][0-9]{1,2})?'

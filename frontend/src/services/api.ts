@@ -1,52 +1,43 @@
-import { configureStore } from '@reduxjs/toolkit'
+import type { Entry, Workspace, RecordItem } from '../types/workspace'
 import { createApi, fakeBaseQuery } from '@reduxjs/toolkit/query/react'
-import { request, type Command } from './identity/auth'
+import { request, type Command } from './auth'
 import axios from 'axios'
 
-export type Resource = 'accounts' | 'categories' | 'payees'
-export type RecordItem = {
-  id: string
-  name: string
-  active: boolean
-  kind?: string
-  type?: string | null
-  parentId?: string | null
-}
-export type Account = RecordItem & {
-  balance: string
-  openedOn: string
-  kind: 'BANK' | 'CASH'
-}
-export type Workspace = {
-  accounts: Account[]
-  totalBalance: string
-  categories: RecordItem[]
-  payees: RecordItem[]
-}
-export type Entry = {
-  id: string
-  kind: string
-  effectiveDate: string
-  description: string
-  amount: string
-  payeeId: string | null
-  refundOf: string | null
-  reversedBy: string | null
-  lines: {
-    ledgerKind: string
-    accountId: string | null
-    categoryId: string | null
-    debit: string
-    credit: string
+export type Interval = 'DAY' | 'MONTH' | 'YEAR'
+export type Period = {
+  from: string
+  to: string
+  categories: {
+    kind: 'INCOME' | 'EXPENSE'
+    id: string | null
+    name: string | null
+    amount: string
   }[]
+  flow: Record<
+    | 'income'
+    | 'expenses'
+    | 'netCashFlow'
+    | 'inflow'
+    | 'outflow'
+    | 'refunds'
+    | 'transfersIn'
+    | 'transfersOut'
+    | 'eventPayments'
+    | 'eventExpenseShare'
+    | 'eventContributions'
+    | 'eventCollections'
+    | 'loanPrincipalIn'
+    | 'loanPrincipalOut'
+    | 'interestReceived'
+    | 'interestPaid',
+    string
+  >
 }
-type Period = {
-  flow: { income: string; expenses: string; netCashFlow: string }
-}
-type Report = {
+export type Report = {
   selected: Period
   previous: Period
   currentBalances: Record<string, string>
+  currentAllocated: string
 }
 export function message(e: unknown) {
   if (axios.isAxiosError(e))
@@ -102,10 +93,12 @@ export const api = createApi({
           ),
         ),
     }),
-    report: b.query<Report, { user: string; date: string }>({
+    report: b.query<Report, { user: string; date: string; period?: Interval }>({
       providesTags: ['Money'],
-      queryFn: ({ user, date }) =>
-        load(() => request<Report>(user, 'reports?period=MONTH&date=' + date)),
+      queryFn: ({ user, date, period = 'MONTH' }) =>
+        load(() =>
+          request<Report>(user, 'reports?period=' + period + '&date=' + date),
+        ),
     }),
     save: b.mutation<{ id: string }, Command & { user: string; key: string }>({
       invalidatesTags: (result) => (result ? ['Money'] : []),
@@ -114,22 +107,3 @@ export const api = createApi({
     }),
   }),
 })
-export const store = configureStore({
-  reducer: { [api.reducerPath]: api.reducer },
-  middleware: (g) => g().concat(api.middleware),
-  devTools: false,
-})
-export function today() {
-  return new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Kolkata' })
-}
-export function money(value: string) {
-  const [whole, paise] = value.split('.')
-  return (
-    '₹' +
-    BigInt(whole)
-      .toLocaleString('en-IN')
-      .replace(/^0$/, whole === '-0' ? '-0' : '0') +
-    '.' +
-    paise
-  )
-}

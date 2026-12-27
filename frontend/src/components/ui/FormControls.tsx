@@ -6,8 +6,10 @@ import {
   useFormContext,
 } from 'react-hook-form'
 import { X } from 'lucide-react'
-import { api, message, today, type Workspace } from './store'
-import { request, type Command } from './identity/auth'
+import { api, message } from '../../services/api'
+import { today } from '../../lib/format'
+import { type Workspace } from '../../types/workspace'
+import { request, type Command } from '../../services/auth'
 import { useDispatch } from 'react-redux'
 
 export type Props = { user: string; data: Workspace }

@@ -1,0 +1,147 @@
+.reports {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.reports .total {
+  font-size: clamp(30px, 4vw, 48px);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  margin: 6px 0 18px;
+  max-width: 66%;
+}
+.reports .between,
+.period-controls {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+.reports .period-heading {
+  margin: 26px 0 14px;
+}
+.reports h2 {
+  margin: 0;
+}
+.reports .stats {
+  margin: 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.reports .stats svg {
+  vertical-align: middle;
+  margin-right: 7px;
+  color: #11664e;
+}
+.reports .stats section:nth-child(2) svg {
+  color: #aa4e24;
+}
+.report-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin: 18px 0;
+  align-items: start;
+}
+.reports .panel {
+  padding: 23px;
+}
+.panel p {
+  font-size: 13px;
+  margin-top: 10px;
+  color: #50685e;
+}
+.panel select {
+  width: auto;
+  font-size: 13px;
+}
+.panel a {
+  color: #156049;
+  font-size: 14px;
+}
+.panel a:hover {
+  text-decoration: underline;
+}
+.line,
+.comparison,
+.category-total {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--edge);
+}
+.line p {
+  margin: 2px 0 0;
+}
+.line:last-child {
+  border: 0;
+  padding-bottom: 0;
+}
+.bar {
+  height: 9px;
+  background: #eff3ef;
+  border-radius: 8px;
+  margin-top: 6px;
+}
+.bar div {
+  height: 100%;
+  background: #187157;
+  border-radius: 8px;
+}
+.bar .prior {
+  background: #758597;
+}
+.bar .negative {
+  background: #b55632;
+}
+.comparison .between {
+  margin-top: 10px;
+  font-size: 13px;
+}
+.panel table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  margin-top: 14px;
+}
+.panel td,
+.panel th {
+  text-align: right;
+  padding: 12px 0;
+  border-top: 1px solid var(--edge);
+}
+.panel th:first-child {
+  text-align: left;
+  width: 42%;
+}
+.panel tbody th {
+  font-weight: 500;
+}
+@media (max-width: 900px) {
+  .reports header {
+    flex-wrap: wrap;
+  }
+  .report-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .reports .panel {
+    padding: 16px;
+  }
+  .reports .stats {
+    grid-template-columns: 1fr;
+  }
+  .reports .stats section {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 14px;
+    padding: 14px;
+  }
+  .reports .stats strong {
+    margin: 0 0 0 auto;
+    text-align: right;
+    max-width: 55%;
+  }
+  .reports .period-heading {
+    flex-wrap: wrap;
+  }
+  .panel table {
+    font-size: 13px;
+  }
+}

@@ -1,7 +1,7 @@
 # Spendid — Development Progress
 
 **Last updated:** 2026-12-27<br>
-**Current phase:** Phase 10.1–10.6 implemented. Next build dashboards and reports and complete browser checks. Live Google consent and callback deferred until project completion.<br>
+**Current phase:** Phase 10 complete. Next is Phase 11, AI-assisted classification and insights. Live Google consent and callback deferred until project completion.<br>
 **Current working preference:** Focus on backend work. Leave frontend changes and testing for the later UI phase. Run checks affected by the current change and expand coverage when shared behavior changes.
 **Priority:** Complete the application efficiently. Learning sessions are deferred.  
 **Baseline inspected:** `main` at `f01577110a07eccf02306825eb47e538d075cfdb` (before this documentation consolidation).
@@ -59,11 +59,11 @@ Flyway applies pending versions at application startup. The integration suite ru
 | 9 | Statement imports and duplicate review | [Staging, duplicate review, reconciliation and confirmation](phase-9-imports.md) verified |
 | 10.1 | Reporting APIs | Verified calendar comparisons, category totals, cash and bank balances, transfers, refunds and owner isolation. |
 | 10.2 | React foundation and authentication | Protected routes, sign-in screen, refresh, logout and API errors implemented. Live Google callback deferred. |
-| 10.3 | Accounts and transactions | Account, category and payee management, history, split entries, transfers, corrections and refunds implemented. Browser acceptance remains in 10.7. |
+| 10.3 | Accounts and transactions | Account, category and payee management, history, split entries, transfers, corrections and refunds implemented. Browser checks completed in 10.7. |
 | 10.4 | Shared events and loans | Implemented. Verified equal shares, custom and percentage previews, partial settlement, lending, borrowing, due date and repayment. |
 | 10.5 | Virtual funds and budgets | Implemented. Verified allocation, unchanged cash, budget changes and spending alert. |
-| 10.6 | Statement imports | Implemented. Verified CSV mapping, linking, confirmation, repeated upload and account comparison. Excel browser check remains. |
-| 10.7 | Dashboards, reports and final UI verification | Pending. Check charts and filters against server totals, then run end-to-end workflows, responsive layout checks, accessibility checks, lint and build. |
+| 10.6 | Statement imports | Implemented. Verified CSV mapping, linking, confirmation, repeated upload and account comparison. Excel upload verified in Chrome. |
+| 10.7 | Dashboards, reports and final UI verification | Verified dashboard, comparisons, category drill-down, navigation and Excel staging in Chrome. |
 | 11 | External LLM-assisted classification and insights | Pending; authorized confirmation and privacy boundaries enforced |
 | 12 | Production readiness and deployment | Pending; operational, security and regression checks; deployment plan |
 
@@ -138,6 +138,10 @@ Build in small increments and adjust sequencing when justified. Test and secure 
 - 2026-12-27: Phase 10.1–10.3 after e2ee223. [Reporting and React workspace](phase-10-workspace.md) built on the existing sign-in scaffold. Verified one reporting API test, three module checks, nine focused frontend tests, lint and production build. A simulated browser with a test identity exercised account, category and payee creation, expense, refund, transfer and correction against Spring and disposable PostgreSQL 18. Split requests were checked separately. Live Google consent, visual browser review and persistent database testing remain deferred. Next implement Phase 10.4 shared events and loans.
 
 - 2026-12-27: Phase 10.4–10.6 after b02ee29. Added [four workspace screens](phase-10-workspace.md) with on-demand loading. Frontend build, lint, four App tests and the extended LiveUiTests workflow passed with Spring and disposable PostgreSQL 18. Confirming a new expense once and re-uploading the file preserved the expected balance. Browser layout, native Excel upload and live Google sign-in remain unverified. Next implement 10.7 dashboards, reports and final UI verification.
+
+- 2026-12-27: Reorganized the [frontend source layout](../frontend/README.md) after 26cccc3 and updated the LiveUiTests path. Lint, production build, nine frontend tests and the Spring/PostgreSQL workspace test passed. Phase 10.7 remains next.
+
+- 2026-12-27: Phase 10 complete after 26cccc3. [Dashboard and reports](phase-10-workspace.md) and the frontend folder reorganization ship together. Five focused App and Reports tests, build, lint and LiveUiTests passed. Chrome verified ten signed-in routes at 360 and 1280 pixels, automated accessibility checks, keyboard navigation to Reports, comparisons against server data, category filtering and XLSX upload without changing balances. Live Google consent, other browsers and the persistent database were outside this run. Next is Phase 11.
 
 ## 6. Update format for later sessions
 

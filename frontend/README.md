@@ -1,75 +1,23 @@
-# React + TypeScript + Vite
+# Spendid frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Run `npm ci` and `npm run dev` from this directory. See the [workspace guide](../docs/phase-10-workspace.md) for sign-in and integration tests.
 
-Currently, two official plugins are available:
+## Source layout
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+| Inside src | Responsibility |
+| --- | --- |
+| main.tsx and App.tsx | Startup, providers and sign-in gate |
+| pages/<feature>/ | Screens and code used by one feature |
+| routes/ | Workspace navigation, paths and lazy loading |
+| components/ui/ | Reusable controls and visual elements |
+| components/custom/ | Spendid-specific components shared by screens |
+| services/ | Axios requests, authentication, RTK Query endpoints and request builders |
+| store/ | Redux configuration and middleware |
+| types/ | Data types shared across features |
+| lib/ | Reusable formatting and date helpers |
+| styles/ and assets/ | Shared CSS and static assets |
+| tests/ | Application and integration tests |
 
-## React Compiler
+Add each new screen under its feature folder and register it in routes. Keep service tests beside the service. Move helpers into shared folders when multiple features use them. Keep financial calculations on the server.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
-```
-
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
-
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
-```
+Run `npm run lint`, `npm run build` and `npm test` to check the frontend. The live workspace test only runs through the backend test launcher.

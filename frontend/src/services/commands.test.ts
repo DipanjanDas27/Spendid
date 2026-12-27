@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { command, type Fields } from './commands'
-import type { Entry } from './store'
+import type { Entry } from '../types/workspace'
 const values: Fields = {
   name: 'Cafe',
   kind: 'EXPENSE',

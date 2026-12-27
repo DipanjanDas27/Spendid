@@ -10,9 +10,11 @@ import {
 } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { MemoryRouter } from 'react-router-dom'
-import { api, store, money } from './store'
-import App from './App'
-import * as auth from './identity/auth'
+import { api } from '../services/api'
+import { store } from '../store'
+import { money } from '../lib/format'
+import App from '../App'
+import * as auth from '../services/auth'
 
 HTMLDialogElement.prototype.showModal = function () {
   this.open = true

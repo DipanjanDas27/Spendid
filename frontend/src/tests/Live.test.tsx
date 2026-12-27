@@ -10,8 +10,8 @@ import {
 } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { MemoryRouter } from 'react-router-dom'
-import { store } from './store'
-import App from './App'
+import { store } from '../store'
+import App from '../App'
 vi.mock('axios', async (importOriginal) => {
   const { default: axios } = await importOriginal<typeof import('axios')>()
   const cookies = new Map(
@@ -115,7 +115,7 @@ it.skipIf(!process.env.SPENDID_TEST_SESSION)(
   async () => {
     render(
       <Provider store={store}>
-        <MemoryRouter>
+        <MemoryRouter initialEntries={['/accounts']}>
           <App />
         </MemoryRouter>
       </Provider>,

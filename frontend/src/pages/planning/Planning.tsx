@@ -1,6 +1,11 @@
 import { useState } from 'react'
-import { Action, Read, Field, type Props } from './Tools'
-import { money, today } from './store'
+import {
+  Action,
+  Read,
+  Field,
+  type Props,
+} from '../../components/ui/FormControls'
+import { money, today } from '../../lib/format'
 type Pool = {
   allocated: string
   unallocated: string

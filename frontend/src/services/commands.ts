@@ -1,5 +1,5 @@
-import type { Entry, RecordItem, Resource } from './store'
-import type { Command } from './identity/auth'
+import type { Entry, RecordItem, Resource } from '../types/workspace'
+import type { Command } from './auth'
 export type Editor =
   | { resource: Resource; item?: RecordItem }
   | {

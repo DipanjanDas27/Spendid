@@ -394,3 +394,41 @@ form h2 {
     padding: 14px;
   }
 }
+@media (max-width: 800px) {
+  .shell nav {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .shell nav a {
+    font-size: 11px;
+    text-align: center;
+    justify-content: start;
+    overflow-wrap: anywhere;
+    padding: 8px 2px;
+    min-width: 0;
+  }
+  .shell aside {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .shell main {
+    min-width: 0;
+  }
+  .shell header {
+    flex-wrap: wrap;
+  }
+}
+@media (min-width: 801px) {
+  .shell aside {
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    overflow-y: auto;
+    padding-block: 24px;
+  }
+  .shell nav {
+    margin-top: 28px;
+    gap: 3px;
+  }
+  .shell nav a {
+    padding: 12px;
+  }
+}
