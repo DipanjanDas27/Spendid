@@ -166,29 +166,11 @@ V15 stores immutable UUID batches with a same-owner account foreign key, filenam
 
 ### 8.2 `imported_records`
 
-Each immutable UUID record has a same-owner batch foreign key and unique (user_id, batch_id, source_row). JSONB stores ordered raw cells, normalized fields and issues. Creation time and PENDING_REVIEW status are recorded. The command receipt, batch and all rows commit together. Review decisions and transaction links are future work.
+Each immutable UUID record has a same-owner batch foreign key and unique (user_id, batch_id, source_row). JSONB stores ordered raw cells, normalized fields and issues. Creation time and PENDING_REVIEW status are recorded. The command receipt, batch and all rows commit together.
 
-### 8.3 `duplicate_matches`
+### 8.3 Review and duplicate evidence
 
-- `id UUID PRIMARY KEY`
-- `imported_record_id UUID NOT NULL`
-- `existing_transaction_id UUID NOT NULL`
-- `confidence_score NUMERIC(5,4)`
-- `review_status VARCHAR(20) NOT NULL`
-- `created_at TIMESTAMPTZ NOT NULL`
-
-A confidence score is a matching aid, not proof. Preserve why a match was proposed and allow a user review outcome.
-
-### 8.4 `review_items`
-
-- `id UUID PRIMARY KEY`
-- `imported_record_id UUID NOT NULL`
-- `review_reason VARCHAR(100) NOT NULL`
-- `status VARCHAR(20) NOT NULL`
-- `reviewed_at TIMESTAMPTZ`
-- `created_at TIMESTAMPTZ NOT NULL`
-
-Confirmation must be idempotent. A single imported record must not be confirmed into multiple canonical transactions.
+V16 exposes the latest revision through statement_rows. Append-only statement_reviews stores the actor-owner, normalized snapshot, reason, candidate evidence, action and optional same-owner transaction link. A partial unique index allows one final decision per row. The statement_identifiers primary key binds each owner, account and bank source ID to one canonical movement. Owner-scoped transaction locks serialize review and upload. Account locks precede the final duplicate check for new postings.
 
 ## 9. Ownership and tenant integrity
 

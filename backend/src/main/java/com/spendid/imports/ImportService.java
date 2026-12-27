@@ -37,7 +37,7 @@ class ImportService {
 		this.mapper = mapper;
 	}
 
-	private static byte[] hash(byte[] bytes) {
+	static byte[] hash(byte[] bytes) {
 		try {
 			return MessageDigest.getInstance("SHA-256").digest(bytes);
 		} catch (NoSuchAlgorithmException impossible) {
@@ -51,8 +51,8 @@ class ImportService {
 		var digest = hash(bytes);
 		var hex = HexFormat.of().formatHex(digest);
 		var settings = mapper.writeValueAsString(mapping);
-		// A different retry key for the same file must still recover the original batch.
-		db.query("select pg_advisory_xact_lock(hashtextextended(?, 924))", rs -> {}, user + "/" + account + "/" + hex);
+		// Serialize uploads and review decisions per owner so overlapping files cannot change mid-review.
+		db.query("select pg_advisory_xact_lock(hashtextextended(?, 924))", rs -> {}, user.toString());
 		var existing = db.query("""
 				select id,mapping=?::jsonb and source_format=? compatible from import_batches
 				where user_id=? and account_id=? and file_hash=?
@@ -87,15 +87,15 @@ class ImportService {
 
 	private static final String BATCHES = """
 			select b.id,b.account_id,b.file_name,b.source_format,b.sheet_name,b.imported_at,b.headers,b.mapping,
-			       count(*) row_count,count(*) filter(where r.issues<>'[]'::jsonb) flagged_count
-			from import_batches b join imported_records r on (r.user_id,r.batch_id)=(b.user_id,b.id)
+			       count(*) filter(where r.processing_status='PENDING_REVIEW') pending,count(*) row_count,count(*) filter(where r.issues<>'[]'::jsonb) flagged_count
+			from import_batches b join statement_rows r on (r.user_id,r.batch_id)=(b.user_id,b.id)
 			where b.user_id=?
 			""";
 
 	private Batch batch(ResultSet rs) throws SQLException {
 		return new Batch(rs.getObject("id", UUID.class),rs.getObject("account_id", UUID.class),
 				rs.getString("file_name"),rs.getString("source_format"),rs.getString("sheet_name"),
-				rs.getTimestamp("imported_at").toInstant(),"PENDING_REVIEW",rs.getInt("row_count"),rs.getInt("flagged_count"));
+				rs.getTimestamp("imported_at").toInstant(),rs.getInt("pending")==0 ? "REVIEWED" : "PENDING_REVIEW",rs.getInt("row_count"),rs.getInt("flagged_count"));
 	}
 
 	@Transactional(readOnly = true)
@@ -114,11 +114,11 @@ class ImportService {
 				mapper.readTree(rs.getString("headers")),mapper.readTree(rs.getString("mapping")),List.of(),false),
 				user,id).stream().findFirst().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 		var rows = db.query("""
-				select id,source_row,raw_data,normalized_data,issues,processing_status from imported_records
+				select id,source_row,raw_data,normalized_data,issues,processing_status,transaction_id from statement_rows
 				where user_id=? and batch_id=? order by source_row limit ? offset ?
 				""", (rs,row) -> new ReviewRow(rs.getObject("id",UUID.class),rs.getInt("source_row"),
 				mapper.readTree(rs.getString("raw_data")),mapper.readTree(rs.getString("normalized_data")),
-				mapper.readTree(rs.getString("issues")),rs.getString("processing_status")),user,id,limit,offset);
+				mapper.readTree(rs.getString("issues")),rs.getString("processing_status"),rs.getObject("transaction_id",UUID.class)),user,id,limit,offset);
 		return new Detail(info.batch(),info.headers(),info.mapping(),rows,(long) offset+rows.size()<info.batch().rowCount());
 	}
 }

@@ -126,4 +126,132 @@ class ImportApiTests extends AuthenticatedApiTest {
 		upload(alice,key,"bank.csv",CSV,MAP,201);
 		assertThat(count("imported_records")).isEqualTo(4);
 	}
+
+	private String stage(String rows) throws Exception {
+		var bytes = ("Date,Memo,Out,In,BankId,Ref\n"+rows).getBytes(UTF_8);
+		var mapping = MAP.replace("{","{\"sourceId\":\"BankId\",\"reference\":\"Ref\",");
+		return "imports/"+upload(alice,randomUUID(),"bank.csv",bytes,mapping,201);
+	}
+
+	private String row(String batch, int index) throws Exception {
+		return "imports/rows/"+get(alice,batch).at("/records/"+index+"/id").asString();
+	}
+
+	private String decision(String path, String action, String fields) throws Exception {
+		return """
+				{"action":"%s","reason":"Verified against receipt","version":"%s"%s}
+				""".formatted(action,get(alice,path).path("version").asString(),fields);
+	}
+
+	private String reconciliation() {
+		return "imports/reconciliation?accountId="+account+"&from=2025-02-01&to=2025-02-28";
+	}
+
+	@Test
+	void overlapBlocksRepeatedBankIdAndAllowsLinkWithoutReposting() throws Exception {
+		var first = row(stage("3/2/2025,Cafe,10,,a1,r1"),0);
+		var second = row(stage("4/2/2025,Coffee,10,,a1,r1"),0);
+		var before = count("journal_entries");
+		var stale = decision(second,"EXPENSE",",\"reviewedMatches\":true");
+		assertThat(get(alice,first).at("/evidence/statements/0/reasons").toString()).contains("SOURCE_ID","REFERENCE");
+		call(alice,first,"POST",randomUUID(),decision(first,"EXPENSE",""),409);
+		create(alice,first,randomUUID(),decision(first,"EXPENSE",",\"reviewedMatches\":true"));
+		call(alice,second,"POST",randomUUID(),stale,409);
+		call(alice,second,"POST",randomUUID(),decision(second,"EXPENSE",",\"reviewedMatches\":true"),409);
+		var id = get(alice,second).at("/evidence/ledger/0/id").asString();
+		create(alice,second,randomUUID(),decision(second,"LINK",",\"transactionId\":\""+id+"\""));
+		assertThat(count("journal_entries")).isEqualTo(before+1);
+		var report = get(alice,reconciliation());
+		assertThat(report.path("statementNet").asString()).isEqualTo("-10.00");
+		assertThat(report.path("difference").asString()).isEqualTo("0.00");
+		assertThat(report.path("unresolvedRows").size()).isZero();
+		assertThat(report.path("unmatchedLedger").size()).isZero();
+	}
+
+	@Test
+	void editedRowPreservesEvidenceAndRequiresSeparateConfirmation() throws Exception {
+		var batch = stage("31/2/2025,Bad,,20,b1,\n3/2/2025,Footer,,,,");
+		var path = row(batch,0);
+		call(bob,path,"GET",randomUUID(),"",404);
+		call(bob,reconciliation(),"GET",randomUUID(),"",404);
+		call(alice,path,"POST",randomUUID(),decision(path,"INCOME",""),409);
+		var edit = decision(path,"EDIT","""
+				,"correction":{"date":"2025-02-03","description":"Interest","direction":"CREDIT","amount":"20","currency":"INR","sourceId":"b1"}
+				""");
+		call(bob,path,"POST",randomUUID(),edit,404);
+		call(alice,path,"POST",randomUUID(),edit.replace("2025-02-03","2025-02-31"),400);
+		create(alice,path,randomUUID(),edit);
+		assertThat(get(alice,path).at("/history/0/evidence/row/issues").toString()).contains("INVALID_DATE");
+		assertThat(get(alice,batch).at("/records/0/raw/0/value").asString()).isEqualTo("31/2/2025");
+		assertThat(get(alice,reconciliation()).path("difference").asString()).isEqualTo("20.00");
+		call(alice,path,"POST",randomUUID(),decision(path,"EXPENSE",""),400);
+		create(alice,path,randomUUID(),decision(path,"INCOME",""));
+		var footer = row(batch,1);
+		create(alice,footer,randomUUID(),decision(footer,"IGNORE",""));
+		assertThat(get(alice,batch).at("/batch/status").asString()).isEqualTo("REVIEWED");
+		assertThat(get(alice,path).path("history").size()).isEqualTo(2);
+	}
+
+	@Test
+	void simultaneousConfirmationsAndRollbackLeaveExactlyOneJournal() throws Exception {
+		var path = row(stage("3/2/2025,Salary,,100,b2,"),0);
+		var body = decision(path,"INCOME","");
+		var key = randomUUID();
+		int before = count("journal_entries");
+		db.execute("alter table statement_reviews add constraint fail_review check (false) not valid");
+		try {
+			call(alice,path,"POST",key,body,500);
+			assertThat(count("journal_entries")).isEqualTo(before);
+			assertThat(count("statement_identifiers")).isZero();
+		} finally {
+			db.execute("alter table statement_reviews drop constraint fail_review");
+		}
+		try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+			var first = pool.submit(() -> create(alice,path,key,body));
+			assertThat(create(alice,path,key,body)).isEqualTo(first.get());
+		}
+		call(alice,path,"POST",randomUUID(),body,409);
+		assertThat(count("journal_entries")).isEqualTo(before+1);
+	}
+
+	@Test
+	void oppositeTransferSidesShareOneJournal() throws Exception {
+		var source = account;
+		var outgoing = row(stage("3/2/2025,Move,90,,abc,"),0);
+		account = create(alice,"accounts",randomUUID(),LoanApiTests.BANK.replace("Savings","Other"));
+		var incoming = row(stage("3/2/2025,Received,,90,abc,"),0);
+		assertThat(get(alice,outgoing).toString()).contains("POSSIBLE_TRANSFER");
+		int before = count("journal_entries");
+		create(alice,outgoing,randomUUID(),decision(outgoing,"TRANSFER",",\"reviewedMatches\":true,\"otherAccountId\":\""+account+"\""));
+		var id = get(alice,incoming).at("/evidence/ledger/0/id").asString();
+		create(alice,incoming,randomUUID(),decision(incoming,"LINK",",\"transactionId\":\""+id+"\""));
+		assertThat(count("journal_entries")).isEqualTo(before+1);
+		assertThat(get(alice,reconciliation()).path("ledgerNet").asString()).isEqualTo("90.00");
+		account = source;
+		assertThat(get(alice,reconciliation()).path("ledgerNet").asString()).isEqualTo("-90.00");
+	}
+
+	@Test
+	void manualMovementMustMatchAccountAmountAndDirection() throws Exception {
+		var id = create(alice,"transactions",randomUUID(),"""
+				{"kind":"EXPENSE","accountId":"%s","effectiveDate":"2025-02-01","currency":"INR",
+				 "amount":"30","description":"Meal","splits":[{"amount":"30"}]}
+				""".formatted(account));
+		var batch = stage("3/2/2025,Lunch,30,,x,\n3/2/2025,Other,31,,y,\n3/2/2025,Incoming,,30,z,");
+		var path = row(batch,0);
+		var link = ",\"transactionId\":\""+id+"\"";
+		assertThat(get(alice,path).at("/evidence/ledger/0/id").asString()).isEqualTo(id);
+		assertThat(get(alice,reconciliation()).path("unmatchedLedger").size()).isOne();
+		for (int index : new int[]{1,2}) {
+			var wrong = row(batch,index);
+			call(alice,wrong,"POST",randomUUID(),decision(wrong,"LINK",link),400);
+		}
+		int before = count("journal_entries");
+		create(alice,path,randomUUID(),decision(path,"LINK",link));
+		assertThat(count("journal_entries")).isEqualTo(before);
+		assertThat(get(alice,reconciliation()).path("unresolvedRows").size()).isEqualTo(2);
+		account = create(alice,"accounts",randomUUID(),LoanApiTests.BANK.replace("Savings","Other"));
+		var other = row(stage("3/2/2025,Lunch,30,,x,"),0);
+		call(alice,other,"POST",randomUUID(),decision(other,"LINK",link),404);
+	}
 }

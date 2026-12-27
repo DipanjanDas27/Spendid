@@ -121,6 +121,14 @@ class AccountService implements PostingAccounts, StatementAccounts {
 
 	@Override
 	@Transactional(readOnly = true)
+	public UUID statementAsset(UUID account) {
+		return db.queryForList("select ledger_account_id from financial_accounts where user_id=? and id=?",
+				UUID.class, owner.requireId(), account).stream().findFirst()
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+	}
+
+	@Override
+	@Transactional(readOnly = true)
 	public LocalDate openedOn(UUID account) {
 		return db.queryForList("select opened_on from financial_accounts where user_id=? and id=?",
 				LocalDate.class, owner.requireId(), account).stream().findFirst()

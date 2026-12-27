@@ -122,6 +122,7 @@ final class StatementParser {
 			if (!code.equals("INR")) {
 				issues.add("CHECK_CURRENCY");
 			}
+			if (text(row,sourceId).length()>512) issues.add("INVALID_SOURCE_ID");
 			var movement = movement(row, issues);
 			return new Staged(row.number(), row.cells(), new Normalized(posted, memo, movement.amount(),
 					movement.direction(), code, optional(row,sourceId), optional(row,reference)), issues);

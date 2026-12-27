@@ -209,7 +209,8 @@ Import workflow:
 6. Categorize only where a deterministic rule or sufficiently reliable suggestion exists.
 7. Send ambiguous or conflicting records to review.
 8. Confirm accepted records.
-9. Create canonical financial transactions and ledger postings atomically.
+9. Link an existing movement or create a canonical transaction, journal and link atomically.
+10. Compare statement and ledger activity by account and period and show unresolved differences. Enforce one transaction per account and bank source ID. Require a reason for cross-date links.
 
 Requirements:
 - Imported rows must not automatically become posted financial transactions.

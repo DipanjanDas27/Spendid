@@ -33,6 +33,6 @@ final class ImportModels {
 	record Batch(UUID id, UUID accountId, String filename, String format, @Nullable String sheet,
 			Instant importedAt, String status, int rowCount, int flaggedCount) {}
 
-	record ReviewRow(UUID id, int sourceRow, JsonNode raw, JsonNode normalized, JsonNode issues, String status) {}
+	record ReviewRow(UUID id, int sourceRow, JsonNode raw, JsonNode normalized, JsonNode issues, String status, @Nullable UUID transactionId) {}
 	record Detail(Batch batch, JsonNode headers, JsonNode mapping, List<ReviewRow> records, boolean hasMore) {}
 }

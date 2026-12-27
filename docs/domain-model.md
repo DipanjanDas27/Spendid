@@ -129,7 +129,7 @@ Core entities:
 - `DuplicateMatch`
 - `ReviewItem`
 
-An imported record is not a financial transaction until confirmed. On confirmation, create the canonical transaction and its journal entry atomically and link the imported record to the resulting transaction.
+An imported record is not a financial transaction until confirmed. A review can edit the normalized copy, ignore the record, link an existing movement or atomically post and link a new transaction. Each decision preserves the evidence and reason. Matching two transfer sides uses one transaction.
 
 The staging batch belongs to one owner and account. Each nonblank source record retains its position, typed cells, normalized candidate and validation issues. Staging creates no cash flow, classification or journal.
 

@@ -212,6 +212,8 @@ Start with bank-neutral configurable CSV and XLSX mapping and manual statement r
 
 Part 1 implements [statement staging](phase-9-imports.md) with explicit debit and credit columns. Preserve selected raw records, headers, mapping, filename and SHA-256 provenance. No original binary is stored. Whole-file retention and single-column sign conventions remain open extensions. No direction is guessed.
 
+On one account, a previously resolved bank source ID must link to the same transaction or be corrected before posting. Similar dates and amounts alone require explicit review and never prove identity. Part 2 shows nearby dates as review evidence. Explicit linking across dates requires a reason and matching owner, account, amount and direction. The ledger date remains unchanged. Statement outflows credit the ledger asset and inflows debit it. Each decision preserves its evidence and reason. Reconciliation compares active movements for an explicit period and shows unresolved differences.
+
 ### ADR-025: Reports
 
 Show posted balances, external flows, net income and expenses, transfers, outstanding obligations and virtual allocations separately. Provide chronological and category views with daily, calendar month and year comparisons. Show gross event payments separately from the owner's expense share. Keep opening entries out of period flows.
