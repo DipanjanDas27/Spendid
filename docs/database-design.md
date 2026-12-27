@@ -146,35 +146,11 @@ The loan_installment_balances view subtracts total principal paid from cumulativ
 
 ## 7. Virtual fund tables
 
-### 7.1 `virtual_funds`
+### 7.1 Virtual funds (V13)
 
-- `id UUID PRIMARY KEY`
-- `user_id UUID NOT NULL REFERENCES users(id)`
-- `name VARCHAR(150) NOT NULL`
-- `target_amount inr_amount`
-- `currency_code CHAR(3) NOT NULL`
-- `status VARCHAR(20) NOT NULL`
-- `created_at TIMESTAMPTZ NOT NULL`
-- `updated_at TIMESTAMPTZ NOT NULL`
+virtual_funds stores a private name and optional positive INR target. The fund_balances view derives balances from append-only fund_allocation_movements. Each movement records an operation UUID, owner, fund, type, amount, local effective date, optional notes and recording time. Same-owner keys and deferred checks enforce solitary allocations and releases or equal opposite reallocation legs between distinct funds.
 
-### 7.2 `fund_allocation_movements`
-
-A movement should support allocation, release and reallocation without posting cash.
-
-Suggested columns:
-- `id UUID PRIMARY KEY`
-- `user_id UUID NOT NULL REFERENCES users(id)`
-- `operation_id UUID NOT NULL`
-- `fund_id UUID NOT NULL`
-- `movement_type VARCHAR(20) NOT NULL`
-- `amount inr_amount NOT NULL CHECK (amount > 0)`
-- `effective_date DATE NOT NULL`
-- `notes TEXT`
-- `created_at TIMESTAMPTZ NOT NULL`
-
-For a reallocation, create paired source/destination movements under the same `operation_id` and commit them atomically, or use a dedicated reallocation parent record. Do not permit a reallocation to alter actual cash ledger accounts.
-
-ADR-023 pools funds per owner across bank and cash accounts.
+Fund mutations lock the owner pool exclusively. Journal inserts take the corresponding shared transaction lock. PostgreSQL checks available posted assets on allocation and prevents negative fund balances. Real spending never depends on the allocation total. See [fund operations](phase-8-funds.md).
 
 ## 8. Import and review tables
 

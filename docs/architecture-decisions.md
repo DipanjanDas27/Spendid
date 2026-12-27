@@ -202,6 +202,8 @@ Link each loan to its originating transaction. Record manually entered interest 
 
 Pool posted bank and cash balances per owner. Block new allocations above available money and negative fund balances. Keep real expenses recordable even if they cause a shortfall. Show the shortfall and require manual release or reallocation. Audit releases and paired reallocations. Use monthly category budgets with alerts at 80% and 100%, no rollover and no spending block.
 
+**2026-12-27 delegated fund policy.** Targets measure progress without capping savings. Movements take effect today in the owner’s time zone. A positive unallocated amount and a shortfall are mutually exclusive. During a shortfall, permit releases and paired reallocations without creating new allocations.
+
 ### ADR-024: Imports and reconciliation
 
 Start with bank-neutral configurable CSV and XLSX mapping and manual statement reconciliation. Defer PDF and bank-specific parsers. Reopen identical batches for the same owner and account. Preserve raw rows and audit normalized edits. Use source IDs where available plus account, amount, direction, date and reference evidence. Review overlapping imports, manual matches and paired transfer sides. Link existing movements without reposting. Show unresolved differences.
