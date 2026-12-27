@@ -84,6 +84,11 @@ export const api = createApi({
           return { ...overview, categories, payees }
         }),
     }),
+    read: b.query<unknown, { user: string; url: string }>({
+      providesTags: ['Money'],
+      keepUnusedDataFor: 0,
+      queryFn: ({ user, url }) => load(() => request<unknown>(user, url)),
+    }),
     history: b.query<
       { items: Entry[]; hasMore: boolean },
       { user: string; params: string }

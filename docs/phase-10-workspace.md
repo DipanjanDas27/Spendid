@@ -17,3 +17,12 @@ Add a bank or cash account first. Use the pencil to rename or archive it. Record
 Run `npm test`, `npm run lint` and `npm run build` in frontend. Backend reporting checks use ReportApiTests and ModuleBoundaryTests. Live Google sign-in and browser acceptance checks remain separate.
 
 For the integrated React test, install frontend dependencies, then run `POSTGRES_PORT=1 ./mvnw -Dspendid.ui=true -Dtest=LiveUiTests test` from backend with Docker available. This launches a local test identity and a disposable database. The simulated browser uses an HTTP adapter that keeps updated cookies. It does not contact Google.
+
+## Phase 10.4–10.6 · Shared money, planning and statements
+
+- Open Shared events to create a group, add people and record a bill. Choose who paid, include the people sharing it and preview how much each person owes. Record payments against specific bills. A payment can cover several bills. To fix a paid bill, reverse the affected payment first.
+- Loans shows how much you owe and how much others owe you separately. Choose an existing person when borrowing from someone you have also lent to. Set a single date or add installments. Record the amount returned separately from interest, including payments that cover interest alone.
+- Funds & budgets shows how much cash is set aside and how much remains available. Set aside, release or move money between funds. Choose a calendar month and expense category for a budget. Spending includes subcategories. Alerts come from the backend.
+- Statements accepts CSV and XLSX with separate columns for money in and money out. Match the header names and choose the date order. Review original values and possible matches before confirming. Link both sides of a transfer to one transaction. For a match outside the suggested dates, copy the transaction ID from the expanded transaction in history. Correcting a row still requires a separate decision. Compare statement and recorded activity over the same dates and check unresolved rows even if the difference is zero.
+
+These routes load on demand. Server responses supply all totals and allocations. The integrated workspace test uses a simulated browser and a test-only multipart adapter. It exercises CSV upload, matching, confirmation, repeated upload and account comparison. Excel parsing is covered separately by the backend import tests.

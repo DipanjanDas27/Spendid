@@ -1,7 +1,7 @@
 # Spendid — Development Progress
 
 **Last updated:** 2026-12-27<br>
-**Current phase:** Phase 10.1–10.3 implemented. Next build shared event and loan screens. Live Google consent and callback deferred until project completion.<br>
+**Current phase:** Phase 10.1–10.6 implemented. Next build dashboards and reports and complete browser checks. Live Google consent and callback deferred until project completion.<br>
 **Current working preference:** Focus on backend work. Leave frontend changes and testing for the later UI phase. Run checks affected by the current change and expand coverage when shared behavior changes.
 **Priority:** Complete the application efficiently. Learning sessions are deferred.  
 **Baseline inspected:** `main` at `f01577110a07eccf02306825eb47e538d075cfdb` (before this documentation consolidation).
@@ -19,7 +19,7 @@ This is the live implementation checkpoint. It is not a replacement for the requ
 | Backend dependencies | Declared | Web MVC, JPA, Security, Validation, Actuator, Flyway, PostgreSQL driver |
 | Database | Verified locally | infra/docker-compose.yml uses PostgreSQL 18 with persistent storage |
 | Backend configuration | Verified locally | application.yml has datasource, Flyway and Hibernate validation settings |
-| Frontend | [Personal workspace](phase-10-workspace.md) | Protected navigation, accounts, catalog and transaction forms with a same-origin proxy |
+| Frontend | [Personal workspace](phase-10-workspace.md) | Protected personal workspace, shared events, loans, funds, budgets and statements |
 | Database migrations | Implemented | Flyway V1 core ledger, V2 posting constraints, V3 identity, V4 login grants, V5 payees and command receipts, V6 manual postings, V7 merchant refunds, V8 shared events, V9 event expenses, V10 settlements, V11 loan movements, V12 loan schedules, V13 funds, V14 category budgets, V15 statement staging and V16 review, tested on disposable PostgreSQL 18 |
 | Services and API | Identity, accounts, catalog, posting, refunds and transaction queries implemented | Open Google sign-in, access and refresh JWTs, revocation and owner resolution. [Account balances, opening postings, categories and payees](phase-4-accounts.md). |
 | Tests | Backend suite | PostgreSQL ledger integrity, rollback, concurrency, architecture and HTTP smoke tests |
@@ -60,9 +60,9 @@ Flyway applies pending versions at application startup. The integration suite ru
 | 10.1 | Reporting APIs | Verified calendar comparisons, category totals, cash and bank balances, transfers, refunds and owner isolation. |
 | 10.2 | React foundation and authentication | Protected routes, sign-in screen, refresh, logout and API errors implemented. Live Google callback deferred. |
 | 10.3 | Accounts and transactions | Account, category and payee management, history, split entries, transfers, corrections and refunds implemented. Browser acceptance remains in 10.7. |
-| 10.4 | Shared events and loans | Pending. Verify group splits, settlements, lending, borrowing and repayment screens against outstanding balances. |
-| 10.5 | Virtual funds and budgets | Pending. Verify allocations, budget tracking and alerts without changing cash balances. |
-| 10.6 | Statement imports | Pending. Test upload, mapping, duplicate review, reconciliation and retry-safe confirmation. |
+| 10.4 | Shared events and loans | Implemented. Verified equal shares, custom and percentage previews, partial settlement, lending, borrowing, due date and repayment. |
+| 10.5 | Virtual funds and budgets | Implemented. Verified allocation, unchanged cash, budget changes and spending alert. |
+| 10.6 | Statement imports | Implemented. Verified CSV mapping, linking, confirmation, repeated upload and account comparison. Excel browser check remains. |
 | 10.7 | Dashboards, reports and final UI verification | Pending. Check charts and filters against server totals, then run end-to-end workflows, responsive layout checks, accessibility checks, lint and build. |
 | 11 | External LLM-assisted classification and insights | Pending; authorized confirmation and privacy boundaries enforced |
 | 12 | Production readiness and deployment | Pending; operational, security and regression checks; deployment plan |
@@ -136,6 +136,8 @@ Build in small increments and adjust sequencing when justified. Test and secure 
 - 2026-12-27: Phase 9 backend complete after d75991b. V16 adds audited review, account-scoped source IDs, nearby matches, explicit links, confirmation and reconciliation. Ten import API tests, three module checks and migration repeatability passed. PostgreSQL 18 integration coverage includes rollback, concurrent retries, manual matches and transfer pairs. Persistent database and frontend untested. Next build reporting APIs under ADR-025.
 
 - 2026-12-27: Phase 10.1–10.3 after e2ee223. [Reporting and React workspace](phase-10-workspace.md) built on the existing sign-in scaffold. Verified one reporting API test, three module checks, nine focused frontend tests, lint and production build. A simulated browser with a test identity exercised account, category and payee creation, expense, refund, transfer and correction against Spring and disposable PostgreSQL 18. Split requests were checked separately. Live Google consent, visual browser review and persistent database testing remain deferred. Next implement Phase 10.4 shared events and loans.
+
+- 2026-12-27: Phase 10.4–10.6 after b02ee29. Added [four workspace screens](phase-10-workspace.md) with on-demand loading. Frontend build, lint, four App tests and the extended LiveUiTests workflow passed with Spring and disposable PostgreSQL 18. Confirming a new expense once and re-uploading the file preserved the expected balance. Browser layout, native Excel upload and live Google sign-in remain unverified. Next implement 10.7 dashboards, reports and final UI verification.
 
 ## 6. Update format for later sessions
 

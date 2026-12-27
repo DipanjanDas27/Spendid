@@ -344,3 +344,53 @@ form h2 {
     padding: 28px;
   }
 }
+.feature {
+  display: grid;
+  gap: 16px;
+  overflow-wrap: anywhere;
+  grid-template-columns: minmax(0, 1fr);
+}
+.feature header,
+.feature h2,
+.feature .stats {
+  margin: 0;
+}
+.feature section {
+  padding: 21px;
+  display: grid;
+  gap: 12px;
+}
+.feature .row {
+  display: flex;
+  flex-wrap: wrap;
+}
+.feature button {
+  justify-self: start;
+}
+.feature header input {
+  width: auto;
+}
+.feature summary {
+  font-weight: 700;
+  padding: 12px 0;
+}
+.actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.details {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 800px) {
+  nav {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .feature header {
+    flex-wrap: wrap;
+  }
+  .feature section {
+    padding: 14px;
+  }
+}

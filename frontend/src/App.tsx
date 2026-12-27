@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import {
   NavLink,
   Navigate,
@@ -8,6 +8,10 @@ import {
   useSearchParams,
 } from 'react-router-dom'
 import {
+  CalendarDays,
+  HandCoins,
+  PiggyBank,
+  FileSpreadsheet,
   Wallet,
   ArrowLeftRight,
   Tags,
@@ -35,6 +39,22 @@ import { EditDialog } from './Editor'
 import type { Editor } from './commands'
 import './App.css'
 
+const Events = lazy(() =>
+  import('./Events').then((m) => ({ default: m.Events })),
+)
+const Loans = lazy(() => import('./Loans').then((m) => ({ default: m.Loans })))
+const Planning = lazy(() =>
+  import('./Planning').then((m) => ({ default: m.Planning })),
+)
+const Imports = lazy(() =>
+  import('./Imports').then((m) => ({ default: m.Imports })),
+)
+const features = [
+  ['events', 'Shared events', CalendarDays, Events],
+  ['loans', 'Loans', HandCoins, Loans],
+  ['planning', 'Funds & budgets', PiggyBank, Planning],
+  ['imports', 'Statements', FileSpreadsheet, Imports],
+] as const
 const pages = {
   accounts: ['Accounts', Wallet, 'Add account'],
   transactions: ['Transactions', ArrowLeftRight, 'New transaction'],
@@ -172,6 +192,12 @@ function Shell({ user, signOut }: { user: string; signOut: () => void }) {
               </NavLink>
             )
           })}
+          {features.map(([path, label, Icon]) => (
+            <NavLink key={path} to={'/' + path}>
+              <Icon size={19} />
+              {label}
+            </NavLink>
+          ))}
         </nav>
         <button onClick={signOut}>
           <LogOut size={18} />
@@ -185,6 +211,17 @@ function Shell({ user, signOut }: { user: string; signOut: () => void }) {
           <p>Loading…</p>
         ) : (
           <Routes>
+            {features.map(([path, , , Screen]) => (
+              <Route
+                key={path}
+                path={'/' + path}
+                element={
+                  <Suspense fallback={<p>Loading…</p>}>
+                    <Screen user={user} data={data} />
+                  </Suspense>
+                }
+              />
+            ))}
             {keys.map((k) => {
               const [name, , action] = pages[k]
               const needsAccount =
@@ -423,6 +460,7 @@ function History({ data, user, open }: Props) {
                   <ChevronRight size={16} />
                 </summary>
                 <div className="details">
+                  <p>Transaction ID · {entry.id}</p>
                   {entry.lines.map((l, i) => (
                     <p key={i}>
                       {data.accounts.find((a) => a.id === l.accountId)?.name ??
