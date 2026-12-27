@@ -131,6 +131,8 @@ Core entities:
 
 An imported record is not a financial transaction until confirmed. On confirmation, create the canonical transaction and its journal entry atomically and link the imported record to the resulting transaction.
 
+The staging batch belongs to one owner and account. Each nonblank source record retains its position, typed cells, normalized candidate and validation issues. Staging creates no cash flow, classification or journal.
+
 Repeated import attempts must not create repeated transactions.
 
 ## 3. Core entity catalogue

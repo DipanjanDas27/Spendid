@@ -196,6 +196,8 @@ Parent limits include descendant spending. Compare each budget independently aga
 
 ### 4.6 Statement import and duplicate prevention
 
+[CSV and XLSX staging](phase-9-imports.md) must preserve flagged rows for authenticated review and reopen identical uploads without duplicating records.
+
 The planned system shall support manual entry and statement imports, including CSV, Excel and supported bank-specific formats.
 
 Import workflow:

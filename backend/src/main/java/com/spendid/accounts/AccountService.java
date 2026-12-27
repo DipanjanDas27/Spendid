@@ -11,6 +11,7 @@ import com.spendid.accounts.AccountModels.Create;
 import com.spendid.accounts.AccountModels.Overview;
 import com.spendid.accounts.AccountModels.Update;
 import com.spendid.accounts.api.PostingAccounts;
+import com.spendid.accounts.api.StatementAccounts;
 import com.spendid.identity.api.CurrentOwner;
 import com.spendid.operations.api.CommandLog;
 import com.spendid.operations.api.CommandLog.Operation;
@@ -31,7 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
-class AccountService implements PostingAccounts {
+class AccountService implements PostingAccounts, StatementAccounts {
 	private static final Pattern INR = Pattern.compile("[0-9]{1,15}([.][0-9]{1,2})?");
 	private final CurrentOwner owner;
 	private final JdbcTemplate db;
@@ -116,6 +117,14 @@ class AccountService implements PostingAccounts {
 		var first = lockAsset(user, sourceFirst ? source : destination, request.effectiveDate());
 		var second = lockAsset(user, sourceFirst ? destination : source, request.effectiveDate());
 		postings.transfer(id, sourceFirst ? first : second, sourceFirst ? second : first, request, key, fingerprint, replaces);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public LocalDate openedOn(UUID account) {
+		return db.queryForList("select opened_on from financial_accounts where user_id=? and id=?",
+				LocalDate.class, owner.requireId(), account).stream().findFirst()
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 	}
 
 	@Override

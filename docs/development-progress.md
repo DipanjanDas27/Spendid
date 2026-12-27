@@ -1,7 +1,7 @@
 # Spendid — Development Progress
 
 **Last updated:** 2026-12-27<br>
-**Current phase:** Phase 8 backend verified. Phase 9 statement imports next. Live Google consent and callback deferred until project completion.<br>
+**Current phase:** Phase 9 part 1 verified. Next implement duplicate review and confirmation. Live Google consent and callback deferred until project completion.<br>
 **Current working preference:** Focus on backend work. Leave frontend changes and testing for the later UI phase. Run checks affected by the current change and expand coverage when shared behavior changes.
 **Priority:** Complete the application efficiently. Learning sessions are deferred.  
 **Baseline inspected:** `main` at `f01577110a07eccf02306825eb47e538d075cfdb` (before this documentation consolidation).
@@ -20,7 +20,7 @@ This is the live implementation checkpoint. It is not a replacement for the requ
 | Database | Verified locally | infra/docker-compose.yml uses PostgreSQL 18 with persistent storage |
 | Backend configuration | Verified locally | application.yml has datasource, Flyway and Hibernate validation settings |
 | Frontend | Scaffolded | Google sign-in and logout screen with same-origin API proxy |
-| Database migrations | Implemented | Flyway V1 core ledger, V2 posting constraints, V3 identity, V4 login grants, V5 payees and command receipts, V6 manual postings, V7 merchant refunds, V8 shared events, V9 event expenses, V10 settlements, V11 loan movements, V12 loan schedules, V13 funds and V14 category budgets, tested on disposable PostgreSQL 18 |
+| Database migrations | Implemented | Flyway V1 core ledger, V2 posting constraints, V3 identity, V4 login grants, V5 payees and command receipts, V6 manual postings, V7 merchant refunds, V8 shared events, V9 event expenses, V10 settlements, V11 loan movements, V12 loan schedules, V13 funds, V14 category budgets and V15 statement staging, tested on disposable PostgreSQL 18 |
 | Services and API | Identity, accounts, catalog, posting, refunds and transaction queries implemented | Open Google sign-in, access and refresh JWTs, revocation and owner resolution. [Account balances, opening postings, categories and payees](phase-4-accounts.md). |
 | Tests | Backend suite | PostgreSQL ledger integrity, rollback, concurrency, architecture and HTTP smoke tests |
 | CI/CD, production deployment | Not implemented | No workflow/deployment setup in inspected tree |
@@ -56,7 +56,7 @@ Flyway applies pending versions at application startup. The integration suite ru
 | 6 | Shared-event accounting | Verified on PostgreSQL 18. [Events, shared expenses, contributions, settlements and outstanding balances](phase-6-shared-events.md). |
 | 7 | Lending and borrowing | [Loan posting, repayments, schedules and party balances](phase-7-loans.md) verified on PostgreSQL 18. |
 | 8 | Virtual funds and category budgets | [Virtual funds and monthly category budgets](phase-8-funds.md) verified on PostgreSQL 18. |
-| 9 | Statement imports and duplicate review | Pending; provenance, matching, confirmation and safe retry tested |
+| 9 | Statement imports and duplicate review | [CSV and XLSX staging](phase-9-imports.md) verified. Matching, reconciliation and confirmation pending |
 | 10 | Reporting and complete React application | Pending; required views, workflows and API integration tested |
 | 11 | External LLM-assisted classification and insights | Pending; authorized confirmation and privacy boundaries enforced |
 | 12 | Production readiness and deployment | Pending; operational, security and regression checks; deployment plan |
@@ -124,6 +124,8 @@ Build in small increments and adjust sequencing when justified. Test and secure 
 - 2026-12-27: After 2e43b51, implemented V13 pooled funds, targets, allocation history, releases, paired reallocations and shortfalls under ADR-023. Five FundApiTests and repeat migration passed on disposable PostgreSQL 18. Covered concurrent over-allocation, forced rollback, direct constraints, owner isolation and real spending. Next add category budgets.
 
 - 2026-12-27: Phase 8 backend complete after b555dd8. Added V14 monthly category limits, descendant rollups, net refund treatment and live 80% and 100% API alerts. Targeted verification passed four budget HTTP tests, one repeat migration and three module checks. No full suite, frontend tests or persistent database changes. Next review ADR-024 for Phase 9 staged statement imports and duplicate review.
+
+- 2026-12-27: Phase 9 part 1 after 0d70ab4. Added owner-scoped CSV and Excel staging and paged review. Five ImportApiTests, one migration repeatability test and three module checks passed using disposable PostgreSQL 18 for integration tests. Covered concurrent retries, ownership, invalid data, formula handling, rollback and unchanged journals. Persistent database and UI untested. Next implement part 2 review and confirmation.
 
 ## 6. Update format for later sessions
 

@@ -162,28 +162,11 @@ Batch identity includes the owner, financial account and file fingerprint. Reope
 
 ### 8.1 `import_batches`
 
-- `id UUID PRIMARY KEY`
-- `user_id UUID NOT NULL REFERENCES users(id)`
-- `file_name VARCHAR(255) NOT NULL`
-- `file_hash VARCHAR(128) NOT NULL`
-- `source_format VARCHAR(30) NOT NULL`
-- `status VARCHAR(30) NOT NULL`
-- `imported_at TIMESTAMPTZ NOT NULL`
-
-A unique constraint on `(user_id, file_hash)` can help detect identical files, but must not block a legitimate re-import/reprocessing workflow without explicit batch lifecycle rules.
+V15 stores immutable UUID batches with a same-owner account foreign key, filename, format, optional worksheet, JSONB headers and mapping, and import timestamp. Unique (user_id, account_id, file_hash) uses a 32-byte SHA-256 digest. A transaction-scoped advisory lock serializes same-file retries.
 
 ### 8.2 `imported_records`
 
-- `id UUID PRIMARY KEY`
-- `batch_id UUID NOT NULL`
-- `source_row_reference VARCHAR(255) NOT NULL`
-- `raw_data JSONB NOT NULL`
-- `normalized_data JSONB`
-- `processing_status VARCHAR(30) NOT NULL`
-- `matched_transaction_id UUID NULL`
-- `created_at TIMESTAMPTZ NOT NULL`
-
-Enforce unique `(batch_id, source_row_reference)`.
+Each immutable UUID record has a same-owner batch foreign key and unique (user_id, batch_id, source_row). JSONB stores ordered raw cells, normalized fields and issues. Creation time and PENDING_REVIEW status are recorded. The command receipt, batch and all rows commit together. Review decisions and transaction links are future work.
 
 ### 8.3 `duplicate_matches`
 

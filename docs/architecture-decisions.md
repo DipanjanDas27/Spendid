@@ -210,6 +210,8 @@ Pool posted bank and cash balances per owner. Block new allocations above availa
 
 Start with bank-neutral configurable CSV and XLSX mapping and manual statement reconciliation. Defer PDF and bank-specific parsers. Reopen identical batches for the same owner and account. Preserve raw rows and audit normalized edits. Use source IDs where available plus account, amount, direction, date and reference evidence. Review overlapping imports, manual matches and paired transfer sides. Link existing movements without reposting. Show unresolved differences.
 
+Part 1 implements [statement staging](phase-9-imports.md) with explicit debit and credit columns. Preserve selected raw records, headers, mapping, filename and SHA-256 provenance. No original binary is stored. Whole-file retention and single-column sign conventions remain open extensions. No direction is guessed.
+
 ### ADR-025: Reports
 
 Show posted balances, external flows, net income and expenses, transfers, outstanding obligations and virtual allocations separately. Provide chronological and category views with daily, calendar month and year comparisons. Show gross event payments separately from the owner's expense share. Keep opening entries out of period flows.
