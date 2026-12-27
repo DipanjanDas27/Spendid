@@ -246,3 +246,7 @@ Before business implementation:
 6. Create and review DDL/migrations.
 7. Add database integration tests for the invariants.
 8. Only then begin implementing financial application services.
+
+### ADR-026 — Frontend data and navigation
+
+Use Redux Toolkit Query for shared API data and cache invalidation, React Hook Form for local form state, Axios for same-origin requests and React Router DOM for navigation. Keep authentication cookies under server control. Use the backend's INR decimal strings for amounts and totals. Reuse the same command key when retrying an unchanged submission.

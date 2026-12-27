@@ -8,6 +8,7 @@ export default defineConfig(({ mode }) => {
     server: {
       proxy: {
         '^/actuator/health$': `http://localhost:${SERVER_PORT}`,
+        '^/(api|oauth2|login/oauth2)/': `http://localhost:${SERVER_PORT}`,
       },
     },
   }

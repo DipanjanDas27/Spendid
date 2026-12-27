@@ -23,7 +23,12 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
-class FundService {
+class FundService implements com.spendid.virtualfunds.api.FundSummary {
+	@Override
+	public String allocated() {
+		return money(total(balances(owner.requireId())));
+	}
+
 	private final JdbcTemplate db;
 	private final CurrentOwner owner;
 	private final CommandLog commands;
