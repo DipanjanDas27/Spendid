@@ -132,43 +132,11 @@ A unique `event_settlement_reversals` record cancels all allocations of a paymen
 
 Require an owner-matched origination transaction reference on every loan and distinct principal and interest components (ADR-022).
 
-### 6.1 `loans`
+### 6.1 Loan movements (V11)
 
-- `id UUID PRIMARY KEY`
-- `user_id UUID NOT NULL REFERENCES users(id)`
-- `direction VARCHAR(20) NOT NULL CHECK (direction IN ('LENT','BORROWED'))`
-- `counterparty_name VARCHAR(150) NOT NULL`
-- `principal_amount inr_amount NOT NULL CHECK (principal_amount > 0)`
-- `currency_code CHAR(3) NOT NULL`
-- `issue_date DATE NOT NULL`
-- `due_date DATE`
-- `status VARCHAR(20) NOT NULL`
-- `created_at TIMESTAMPTZ NOT NULL`
-- `updated_at TIMESTAMPTZ NOT NULL`
+Private loan_parties have a UUID and name. Each loan references a party under the same owner and stores LENT or BORROWED, original principal, INR currency, issue date and creation timestamp. Its UUID references the canonical LOAN_ORIGINATION transaction. Each loan_repayments UUID references one LOAN_REPAYMENT transaction and links one same-owner loan. Principal and manually entered interest are separate nonnegative columns with a positive combined amount. This supports one cash movement for a mixed payment.
 
-For a more normalized design, introduce a `loan_parties` table. Do not duplicate counterparty identity inconsistently across loans if reusable party records are required.
-
-### 6.2 `loan_repayments`
-
-- `id UUID PRIMARY KEY`
-- `loan_id UUID NOT NULL`
-- `financial_transaction_id UUID NOT NULL`
-- `principal_amount inr_amount NOT NULL CHECK (principal_amount > 0)`
-- `repayment_date DATE NOT NULL`
-- `created_at TIMESTAMPTZ NOT NULL`
-
-A repayment must reference a canonical financial transaction and the corresponding loan. Principal outstanding must not become negative. Concurrent repayments require locking or equivalent concurrency control.
-
-### 6.3 `loan_interest`
-
-- `id UUID PRIMARY KEY`
-- `loan_id UUID NOT NULL`
-- `financial_transaction_id UUID NOT NULL`
-- `interest_amount inr_amount NOT NULL CHECK (interest_amount > 0)`
-- `interest_date DATE NOT NULL`
-- `created_at TIMESTAMPTZ NOT NULL`
-
-Interest must be posted to income or expense ledger accounts according to loan direction and actual cash movement. Do not include interest in principal repayment amounts.
+The loan_totals view derives outstanding principal and cumulative payments. Lock the loan before checking remaining principal. Immutable records, same-owner keys, transaction linkage and deferred checks enforce principal limits and matching journal amounts, dates and direction. See [loan API](phase-7-loans.md) and ADR-022.
 
 ## 7. Virtual fund tables
 
@@ -330,8 +298,8 @@ Initial indexes to validate against actual query patterns:
 | `shared_events` | `(user_id, status)` |
 | `event_expenses` | `(event_id, financial_transaction_id)` |
 | `event_expense_allocations` | `(event_expense_id, participant_id)` |
-| `loans` | `(user_id, direction, status)` |
-| `loan_repayments` | `(loan_id, repayment_date)` |
+| `loans` | `(user_id, party_id, direction)` |
+| `loan_repayments` | `(user_id, loan_id, repayment_date)` |
 | `virtual_funds` | `(user_id, status)` |
 | `fund_allocation_movements` | `(fund_id, effective_date)` |
 | `imported_records` | `(batch_id, processing_status)` |

@@ -103,6 +103,8 @@ A loan disbursement or borrowed-money receipt references a canonical financial t
 
 Principal changes receivables/liabilities; interest changes income/expense. These must not be conflated.
 
+An individual loan payment records separate principal and interest components under one movement. Outstanding principal excludes interest. A zero principal balance means principal repaid and still allows manually recorded interest (ADR-022).
+
 ### 2.6 Virtual funds
 
 **Responsibility:** Track logical allocation of existing money toward goals.

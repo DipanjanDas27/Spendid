@@ -9,6 +9,7 @@ import java.util.UUID;
 import com.spendid.identity.api.CurrentOwner;
 import com.spendid.transactions.api.Correction;
 import com.spendid.transactions.api.EventLedger;
+import com.spendid.transactions.api.LoanLedger;
 import com.spendid.transactions.api.ManualPosting;
 import com.spendid.transactions.api.Refund;
 import com.spendid.transactions.api.Transfer;
@@ -23,7 +24,7 @@ import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.JsonNode;
 
 @Service
-class JdbcPostingLedger implements PostingLedger, EventLedger {
+class JdbcPostingLedger implements PostingLedger, EventLedger, LoanLedger {
 	private final JdbcTemplate db;
 	private final CurrentOwner owner;
 
@@ -94,6 +95,9 @@ class JdbcPostingLedger implements PostingLedger, EventLedger {
 		if (request.action() == Correction.Action.REPLACE
 				&& kinds.getFirst().equals("OPENING") != (request.openingBalance() != null)) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Opening corrections must preserve the account");
+		}
+		if (kinds.getFirst().equals("LOAN_ORIGINATION") || kinds.getFirst().equals("LOAN_REPAYMENT")) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "Loan corrections are unavailable");
 		}
 		if (kinds.getFirst().equals("EVENT_EXPENSE") || kinds.getFirst().equals("EVENT_SETTLEMENT")) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "Reverse this entry through its event");
@@ -248,6 +252,37 @@ class JdbcPostingLedger implements PostingLedger, EventLedger {
 		var control = systemAccount(user, incoming ? "EVENT_RECEIVABLE" : "EVENT_PAYABLE");
 		line(user, id, 1, settlement.asset(), null, incoming, amount);
 		line(user, id, 2, control, null, !incoming, amount);
+	}
+
+	@Override
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void postLoan(Movement movement, UUID key, byte[] fingerprint) {
+		var principal = movement.principal();
+		var interest = movement.interest();
+		var total = principal.add(interest);
+		if (principal.signum() < 0 || interest.signum() < 0 || total.signum() <= 0
+				|| total.scale() > 2 || total.precision() - total.scale() > 15
+				|| (!movement.repayment() && interest.signum() != 0)) {
+			throw new IllegalArgumentException("Invalid loan movement");
+		}
+		var user = owner.requireId();
+		var id = movement.id();
+		boolean lent = movement.direction() == Direction.LENT;
+		boolean incoming = lent == movement.repayment();
+		var kind = movement.repayment() ? "LOAN_REPAYMENT" : "LOAN_ORIGINATION";
+		var description = movement.repayment() ? (lent ? "Loan payment received" : "Loan payment made")
+				: (lent ? "Money lent" : "Money borrowed");
+		startJournal(id, user, kind, movement.date(), description, null, key, fingerprint, null);
+		line(user, id, 1, movement.asset(), null, incoming, total);
+		int number = 2;
+		if (principal.signum() > 0) {
+			var control = systemAccount(user, lent ? "LOAN_RECEIVABLE" : "LOAN_PAYABLE");
+			line(user, id, number++, control, null, !incoming, principal);
+		}
+		if (interest.signum() > 0) {
+			var account = systemAccount(user, lent ? "GENERAL_INCOME" : "GENERAL_EXPENSE");
+			line(user, id, number, account, null, !incoming, interest);
+		}
 	}
 
 	private UUID systemAccount(UUID user, String kind) {

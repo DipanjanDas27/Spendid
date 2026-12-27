@@ -137,6 +137,7 @@ The system shall:
 - Track original principal, outstanding principal, counterparty, dates and status.
 - Record principal repayments.
 - Record interest separately.
+- Allow interest-only payments even after principal is repaid. Never infer interest due. Block loan corrections pending a separate design (ADR-022).
 - Support due dates and repayment schedules when specified.
 - Show person-wise receivables and liabilities.
 

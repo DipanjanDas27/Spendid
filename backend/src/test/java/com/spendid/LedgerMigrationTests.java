@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 import java.sql.SQLException;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
@@ -349,5 +350,36 @@ class LedgerMigrationTests {
 		rejected("23514", () -> pair(header("REVERSAL",randomUUID(),original,null),bank,expense,"10"));
 		rejected("23514", () -> refund(original,"4.01",null));
 		tx.executeWithoutResult(status -> refund(original,"4",null));
+	}
+
+	@Test
+	void rejectsLoanOverpaymentMisclassificationAndStandaloneReversal() {
+		var receivable = randomUUID();
+		var party = randomUUID();
+		account(owner,receivable,"LOAN_RECEIVABLE");
+		db.update("insert into loan_parties(id,user_id,name) values (?,?,'Sam')",party,owner);
+		var loan = tx.execute(status -> {
+			var id = header("LOAN_ORIGINATION",randomUUID(),null,null);
+			pair(id,receivable,bank,"10");
+			db.update("""
+					insert into loans(id,user_id,party_id,direction,principal_amount,issue_date)
+					values (?,?,?,'LENT',10,date '2025-01-01')
+					""",id,owner,party);
+			return id;
+		});
+		rejected("23514", () -> pair(header("REVERSAL",randomUUID(),loan,null),bank,receivable,"10"));
+		for (var control : List.of(receivable,income)) {
+			rejected("23514", () -> {
+				var id = header("LOAN_REPAYMENT",randomUUID(),null,null);
+				var amount = control.equals(receivable) ? "10.01" : "5";
+				pair(id,bank,control,amount);
+				db.update("""
+						insert into loan_repayments(id,user_id,loan_id,principal_amount,interest_amount,repayment_date)
+						values (?,?,?,?::numeric,0,date '2025-01-01')
+						""",id,owner,loan,amount);
+			});
+		}
+		assertThat(db.queryForObject("select outstanding from loan_totals where loan_id=?",Integer.class,loan))
+				.isEqualTo(10);
 	}
 }

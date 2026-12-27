@@ -194,6 +194,10 @@ Owner-only visibility with named participants who need no login. Support equal, 
 
 Link each loan to its originating transaction. Record manually entered interest separately when paid or received. Support optional scheduled installments, due dates and partial payments. Apply each payment to one loan with explicit principal and interest amounts. Defer automated interest, fees, penalties, forgiveness and write-offs.
 
+**2026-12-27 owner decisions.** Allow interest-only payments even after principal reaches zero. Show principal as repaid at zero, without estimating outstanding interest. Block loan corrections until a separate design is approved. Use a stable private party ID so repeated loans can be grouped without merging namesakes.
+
+**Installment policy delegated by the owner.** Schedule principal only. Require dated installments to sum to original principal. Apply payments to earliest due principal first, including early payments, so each installment shows a clear paid and remaining amount without manual allocation. The last installment is the final due date. Interest is always entered separately when it moves. A due date alone represents one principal installment. No schedule means no inferred due date.
+
 ### ADR-023: Funds and budgets
 
 Pool posted bank and cash balances per owner. Block new allocations above available money and negative fund balances. Keep real expenses recordable even if they cause a shortfall. Show the shortfall and require manual release or reallocation. Audit releases and paired reallocations. Use monthly category budgets with alerts at 80% and 100%, no rollover and no spending block.

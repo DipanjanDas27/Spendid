@@ -115,4 +115,4 @@ All reads use the authenticated owner. Both list endpoints accept optional inclu
 | netCashFlow | External inflow less external outflow |
 | transfersIn, transfersOut | Separate internal movements. Consolidated totals match. For one account add incoming transfers and subtract outgoing transfers from net cash flow to obtain movement excluding openings. |
 
-See [shared expenses](phase-6-shared-events.md) for eventPayments and eventExpenseShare. Settlement contributions and collections affect cash only. Extend external flows when loans introduce new posting kinds. Their cash movements and income or expense effects can differ.
+See [shared expenses](phase-6-shared-events.md) for eventPayments and eventExpenseShare. Settlement contributions and collections affect cash only. See [loan movements](phase-7-loans.md) for loan principal cash flows and interest classification. Their cash movements and income or expense effects can differ.
