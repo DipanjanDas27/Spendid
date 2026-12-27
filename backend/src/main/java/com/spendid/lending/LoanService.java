@@ -5,6 +5,7 @@ import static com.spendid.lending.LoanAmounts.parse;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.TreeMap;
 import java.util.UUID;
 
 import com.spendid.accounts.api.PostingAccounts;
@@ -65,6 +66,9 @@ class LoanService {
 			db.update("""
 					insert into loans(id,user_id,party_id,direction,principal_amount,issue_date) values (?,?,?,?,?,?)
 					""", id, user, party, body.direction().name(), principal, body.issueDate());
+			if (body.schedule() != null) {
+				saveSchedule(user, id, principal, body.issueDate(), body.schedule());
+			}
 		});
 	}
 
@@ -107,6 +111,53 @@ class LoanService {
 		if (remaining == null || principal.compareTo(remaining) > 0) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "Payment exceeds outstanding principal");
 		}
+	}
+
+	@Transactional
+	public Result schedule(UUID id, UUID key, Schedule body) {
+		var user = owner.requireId();
+		return commands.execute(Operation.SCHEDULE_LOAN, key, id, List.of(id, body), ignored -> {
+			var loan = lock(user, id);
+			if (Boolean.TRUE.equals(db.queryForObject("""
+					select exists(select from loan_installments where user_id=? and loan_id=?)
+					""", Boolean.class, user, id))) {
+				throw new ResponseStatusException(HttpStatus.CONFLICT, "Principal schedule already set");
+			}
+			var principal = db.queryForObject("select principal_amount from loans where user_id=? and id=?",
+					BigDecimal.class, user, id);
+			saveSchedule(user, id, principal, loan.issued(), body);
+		});
+	}
+
+	private void saveSchedule(UUID user, UUID id, BigDecimal principal, LocalDate issued, Schedule schedule) {
+		var dates = new TreeMap<LocalDate, BigDecimal>();
+		if (schedule.installments() == null) {
+			if (schedule.dueDate() == null) {
+				throw invalid("Provide a due date or installments");
+			}
+			dates.put(schedule.dueDate(), principal);
+		} else {
+			var total = BigDecimal.ZERO;
+			for (var due : schedule.installments()) {
+				var amount = parse(due.principal());
+				if (amount.signum() == 0 || dates.put(due.dueDate(), amount) != null) {
+					throw invalid("Use positive installments with distinct dates");
+				}
+				total = total.add(amount);
+			}
+			if (total.compareTo(principal) != 0) {
+				throw invalid("Installments must cover the original principal exactly");
+			}
+			if (schedule.dueDate() != null && !schedule.dueDate().equals(dates.lastKey())) {
+				throw invalid("Final due date must match the last installment");
+			}
+		}
+		if (dates.firstKey().isBefore(issued)) {
+			throw invalid("Due date precedes loan issue");
+		}
+		db.batchUpdate("""
+				insert into loan_installments(user_id,loan_id,due_date,principal_amount) values (?,?,?,?)
+				""", dates.entrySet().stream().map(e -> new Object[]{user,id,e.getKey(),e.getValue()}).toList());
 	}
 
 	private static ResponseStatusException invalid(String message) {

@@ -138,7 +138,7 @@ The system shall:
 - Record principal repayments.
 - Record interest separately.
 - Allow interest-only payments even after principal is repaid. Never infer interest due. Block loan corrections pending a separate design (ADR-022).
-- Support due dates and repayment schedules when specified.
+- Support optional due dates and principal schedules. Apply principal payments earliest due first and show remaining and overdue amounts using the owner’s local date (ADR-022).
 - Show person-wise receivables and liabilities.
 
 Accounting treatment:

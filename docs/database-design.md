@@ -138,6 +138,12 @@ Private loan_parties have a UUID and name. Each loan references a party under th
 
 The loan_totals view derives outstanding principal and cumulative payments. Lock the loan before checking remaining principal. Immutable records, same-owner keys, transaction linkage and deferred checks enforce principal limits and matching journal amounts, dates and direction. See [loan API](phase-7-loans.md) and ADR-022.
 
+### 6.2 Loan schedules (V12)
+
+Optional loan_installments rows store a same-owner loan reference, due date and positive principal amount. Unique dates, a loan lock and deferred validation ensure that a schedule starts no earlier than issue and covers original principal exactly. A single due date uses one row. Once set, the schedule is immutable.
+
+The loan_installment_balances view subtracts total principal paid from cumulative scheduled principal in date order, bounding each remainder between zero and the installment amount. This derives earliest-due-first allocation without duplicating a payment. Summaries keep receivables and liabilities separate by party ID. Schedule rows have no cash effect.
+
 ## 7. Virtual fund tables
 
 ### 7.1 `virtual_funds`
