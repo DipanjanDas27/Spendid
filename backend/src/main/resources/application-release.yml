@@ -1,0 +1,11 @@
+server:
+  address: 127.0.0.1
+  port: 5173
+  forward-headers-strategy: none
+  shutdown: graceful
+spring:
+  lifecycle:
+    timeout-per-shutdown-phase: 25s
+  web:
+    resources:
+      static-locations: classpath:/static/

@@ -28,3 +28,4 @@ infra/data/
 
 .env.*
 !.env.example
+/.release/

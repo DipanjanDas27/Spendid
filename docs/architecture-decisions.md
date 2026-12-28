@@ -260,3 +260,7 @@ Start with OpenAI, disabled until the backend has a key. Allow an operator to re
 ### ADR-027 update — Local inference (2026-12-28)
 
 The owner chose Ollama locally with OpenAI available later. Default to loopback Ollama with a local model, no API credentials and no automatic fallback. Use the same approval and response validation for both. Require an explicit provider change to enable external calls.
+
+## ADR-028 — Local release first (accepted 2026-12-28)
+
+The owner selected a local deployment and a guide for future hosting. Use the existing localhost Google callback and a loopback-only release of the React build and Spring application. Keep the separate development servers available. Back up the original PostgreSQL database and verify its upgrade on a restored copy before upgrading it in place. No public hosting or external publication is authorized.

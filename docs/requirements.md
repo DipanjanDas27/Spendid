@@ -296,6 +296,6 @@ The requirements are satisfied only when the design demonstrates that:
 - Direct bank connectivity and payment initiation.
 - Microservices.
 - Custom ML models.
-- Production deployment implementation.
+- Public deployment is deferred. Local deployment and recovery follow ADR-028.
 
 These can be planned after the financial domain and database foundation are approved.

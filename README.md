@@ -162,3 +162,7 @@ The API authenticates signed JWTs in host-only HttpOnly SameSite=Lax cookies sco
 - POST /api/refresh rotates cookies and POST /api/logout revokes the current login and clears cookies. Success returns 204.
 
 Setting external_identities.disabled_at suspends the owner and revokes all existing grants. Authentication requires an active grant on each request. Production operations should periodically purge expired grants. Keep signing keys, cookies and OAuth credentials out of logs and version control.
+
+## Local release
+
+See [Phase 12 deployment and recovery](docs/phase-12-deployment.md) for the packaged app, local backups, Chrome checks and future hosting checklist.

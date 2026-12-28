@@ -10,6 +10,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -28,16 +29,21 @@ import org.springframework.web.filter.OncePerRequestFilter;
 class SecurityConfiguration {
 
 	@Bean
-	SecurityFilterChain security(HttpSecurity http, ObjectProvider<TokenService> services) throws Exception {
+	SecurityFilterChain security(HttpSecurity http, ObjectProvider<TokenService> services, Environment environment) throws Exception {
 		var csrf = new CookieCsrfTokenRepository();
 		csrf.setCookieCustomizer(cookie -> cookie.sameSite("Lax").httpOnly(true));
 		http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 			.csrf(config -> config.csrfTokenRepository(csrf))
-			.authorizeHttpRequests(auth -> auth
-				.requestMatchers(HttpMethod.GET, "/actuator/health", "/api/csrf", "/api/auth/status").permitAll()
+			.authorizeHttpRequests(auth -> {
+				if (environment.matchesProfiles("release")) {
+					auth.requestMatchers(HttpMethod.GET, ReleasePages.ROUTES).permitAll()
+						.requestMatchers(HttpMethod.GET, "/index.html", "/assets/**").permitAll();
+				}
+				auth.requestMatchers(HttpMethod.GET, "/actuator/health", "/api/csrf", "/api/auth/status").permitAll()
 				.requestMatchers(HttpMethod.POST, "/api/refresh", "/api/logout").permitAll()
 				.requestMatchers("/api/**").authenticated()
-				.anyRequest().denyAll())
+				.anyRequest().denyAll();
+			})
 			.requestCache(cache -> cache.disable())
 			.logout(logout -> logout.disable())
 			.exceptionHandling(errors -> errors
