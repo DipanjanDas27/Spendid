@@ -1,3 +1,5 @@
+import { ArrowDownLeft, ArrowUpRight } from 'lucide-react'
+import { AmountTrack } from '../../components/ui/AmountTrack'
 import { useState } from 'react'
 import {
   Action,
@@ -18,6 +20,7 @@ type Loan = {
   counterpartyName: string
   direction: string
   principal: string
+  principalPaid: string
   outstandingPrincipal: string
   interestPaid: string
   issueDate: string
@@ -99,14 +102,20 @@ export function Loans({ user, data }: Props) {
             </header>
             <div className="stats">
               <section>
+                <i>
+                  <ArrowDownLeft size={18} />
+                </i>
                 Owed to you<strong>{money(r.receivable)}</strong>
               </section>
               <section>
+                <i className="expenses">
+                  <ArrowUpRight size={18} />
+                </i>
                 You owe<strong>{money(r.liability)}</strong>
               </section>
             </div>
             {r.parties.map((p) => (
-              <p key={p.partyId}>
+              <p className="party" key={p.partyId}>
                 {p.name} · Owes you {money(p.receivable)} · You owe{' '}
                 {money(p.liability)}
               </p>
@@ -130,6 +139,7 @@ export function Loans({ user, data }: Props) {
                     {l.issueDate} · {money(l.outstandingPrincipal)} left ·{' '}
                     {money(l.interestPaid)} interest paid
                   </p>
+                  <AmountTrack value={l.principalPaid} limit={l.principal} />
                   <p>
                     Overdue {money(l.overduePrincipal)}{' '}
                     {l.nextDueDate && ' · Next due ' + l.nextDueDate}
@@ -233,7 +243,8 @@ export function Loans({ user, data }: Props) {
                         {d.installments.map((x) => (
                           <p key={x.dueDate}>
                             {x.dueDate} · {money(x.remaining)} left of{' '}
-                            {money(x.principal)} · {x.status}
+                            {money(x.principal)} ·{' '}
+                            {x.status.toLowerCase().replaceAll('_', ' ')}
                           </p>
                         ))}
                         {d.repayments.map((x) => (

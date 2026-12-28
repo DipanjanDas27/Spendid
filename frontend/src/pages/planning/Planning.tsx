@@ -1,3 +1,5 @@
+import { PiggyBank, Wallet, ShieldAlert } from 'lucide-react'
+import { AmountTrack } from '../../components/ui/AmountTrack'
 import { useState } from 'react'
 import {
   Action,
@@ -68,12 +70,21 @@ export function Planning({ user, data }: Props) {
           <>
             <div className="stats">
               <section>
+                <i>
+                  <PiggyBank size={18} />
+                </i>
                 Set aside<strong>{money(pool.allocated)}</strong>
               </section>
               <section>
+                <i>
+                  <Wallet size={18} />
+                </i>
                 Available to set aside<strong>{money(pool.unallocated)}</strong>
               </section>
               <section>
+                <i>
+                  <ShieldAlert size={18} />
+                </i>
                 Shortfall<strong>{money(pool.shortfall)}</strong>
               </section>
             </div>
@@ -86,6 +97,9 @@ export function Planning({ user, data }: Props) {
                   <b>
                     {f.name} · {money(f.allocated)}
                   </b>
+                  {f.target && (
+                    <AmountTrack value={f.allocated} limit={f.target} />
+                  )}
                   {f.target && (
                     <p>
                       Goal {money(f.target)} · {money(f.remainingToTarget!)}{' '}
@@ -183,13 +197,18 @@ export function Planning({ user, data }: Props) {
               r.budgets.length ? (
                 r.budgets.map((b) => (
                   <section className="row" key={b.id}>
-                    <div>
+                    <div className="grow">
                       <b>{b.categoryName}</b>
+                      <AmountTrack
+                        value={b.spent}
+                        limit={b.limit}
+                        tone={b.alert}
+                      />
                       <p>
                         {money(b.spent)} spent of {money(b.limit)}
                       </p>
                     </div>
-                    <strong>
+                    <strong className={'badge ' + b.alert}>
                       {b.alert === 'AT_100_PERCENT'
                         ? 'Limit reached · ' + money(b.overBudget) + ' over'
                         : (b.alert === 'AT_80_PERCENT' ? '80% used · ' : '') +

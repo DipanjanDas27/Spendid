@@ -5,7 +5,7 @@ import { api } from './services/api'
 import { store } from './store'
 import { Shell } from './routes/WorkspaceRoutes'
 import { Brand } from './components/ui/Brand'
-import { Landscape } from './components/ui/Landscape'
+import { BanknoteArt } from './components/ui/BanknoteArt'
 import './styles/App.css'
 export default function App() {
   const [session, set] = useState<LoginState | 'loading' | 'error'>('loading')
@@ -55,7 +55,7 @@ export default function App() {
             <br />
             money goes.
           </h1>
-          <Landscape />
+          <BanknoteArt />
         </div>
         <div className="welcome">
           <small>PERSONAL FINANCE</small>

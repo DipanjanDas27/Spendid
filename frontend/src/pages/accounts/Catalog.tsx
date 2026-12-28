@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Wallet, Landmark, Pencil, ChevronRight } from 'lucide-react'
-import { Landscape } from '../../components/ui/Landscape'
+import { BanknoteArt } from '../../components/ui/BanknoteArt'
 import { money, today } from '../../lib/format'
 import { pages } from '../../routes/navigation'
 import { api } from '../../services/api'
@@ -24,7 +24,7 @@ export function Catalog({
       {accounts && (
         <>
           <div className="balance">
-            <Landscape />
+            <BanknoteArt />
             <div>
               Total balance · INR<h1>{money(data.totalBalance)}</h1>
               <Link to="/transactions">

@@ -16,7 +16,16 @@ import {
 import { money, today } from '../../lib/format'
 import type { Workspace } from '../../types/workspace'
 import type { Editor } from '../../services/commands'
-import { Landscape } from '../../components/ui/Landscape'
+import { BanknoteArt } from '../../components/ui/BanknoteArt'
+import { MovementIcon } from '../../components/ui/MovementIcon'
+import {
+  CalendarDays,
+  Landmark,
+  Wallet,
+  PiggyBank,
+  Users,
+  HandCoins,
+} from 'lucide-react'
 import './reports.css'
 
 type Props = {
@@ -111,9 +120,48 @@ function Comparison({ report, period }: { report: Report; period: Interval }) {
     </section>
   )
 }
+const palette = [
+  '#087f64',
+  '#92d7b0',
+  '#8189dd',
+  '#f5bd6c',
+  '#64b8cd',
+  '#d37a88',
+]
+// Use the server total for the ring. Signed categories use bars instead.
+function ring(amounts: string[], total: string) {
+  if (
+    !amounts.length ||
+    amounts.length > palette.length ||
+    total.startsWith('-') ||
+    amounts.some((a) => a.startsWith('-'))
+  )
+    return
+  const units = BigInt(total.replace('.', ''))
+  if (!units) return
+  let offset = 0n
+  const stops = amounts.map((value, i) => {
+    const start = offset
+    offset += BigInt(value.replace('.', ''))
+    return (
+      palette[i] +
+      ' ' +
+      Number((start * 10000n) / units) / 100 +
+      '% ' +
+      Number((offset * 10000n) / units) / 100 +
+      '%'
+    )
+  })
+  if (offset === units) return 'conic-gradient(' + stops.join(',') + ')'
+}
 function Categories({ period }: { period: Period }) {
   const [kind, set] = useState('EXPENSE')
   const rows = period.categories.filter((c) => c.kind === kind)
+  const total = kind === 'EXPENSE' ? period.flow.expenses : period.flow.income
+  const background = ring(
+    rows.map((c) => c.amount),
+    total,
+  )
   const width = scale(rows.map((c) => c.amount))
   return (
     <section className="panel">
@@ -131,9 +179,20 @@ function Categories({ period }: { period: Period }) {
       {rows.length === 0 && (
         <p>No {kind === 'EXPENSE' ? 'expenses' : 'income'} in this period.</p>
       )}
-      {rows.map((c) => (
+      {background && (
+        <div className="ring" aria-hidden="true" style={{ background }}>
+          <div>
+            <span>{kind === 'EXPENSE' ? 'Expenses' : 'Income'}</span>
+            <b>{money(total)}</b>
+          </div>
+        </div>
+      )}
+      {rows.map((c, i) => (
         <div className="category-total" key={c.id ?? 'none'}>
           <div className="between">
+            {background && (
+              <i className="dot" style={{ background: palette[i] }} />
+            )}
             {c.id ? (
               <Link to={history(period, c.id)}>{c.name}</Link>
             ) : (
@@ -141,7 +200,7 @@ function Categories({ period }: { period: Period }) {
             )}
             <strong>{money(c.amount)}</strong>
           </div>
-          <Bar amount={c.amount} width={width} />
+          {!background && <Bar amount={c.amount} width={width} />}
         </div>
       ))}
       {kind === 'EXPENSE' && rows.length > 0 && (
@@ -153,22 +212,27 @@ function Categories({ period }: { period: Period }) {
 function Snapshot({ report }: { report: Report }) {
   const b = report.currentBalances
   return (
-    <section className="panel">
+    <section className="panel snapshot">
       <h2>Current balances</h2>
-      {[
-        ['Bank', b.BANK],
-        ['Cash', b.CASH],
-        ['Set aside in funds', report.currentAllocated],
-        ['Group members owe you', b.EVENT_RECEIVABLE],
-        ['You owe group members', b.EVENT_PAYABLE],
-        ['Loans owed to you', b.LOAN_RECEIVABLE],
-        ['Loans you owe', b.LOAN_PAYABLE],
-      ].map(([name, value]) => (
-        <div className="between line" key={name}>
-          <span>{name}</span>
-          <strong>{money(value)}</strong>
-        </div>
-      ))}
+      <div className="positions">
+        {(
+          [
+            [Landmark, 'Bank', b.BANK],
+            [Wallet, 'Cash', b.CASH],
+            [PiggyBank, 'Set aside in funds', report.currentAllocated],
+            [Users, 'Group members owe you', b.EVENT_RECEIVABLE],
+            [Users, 'You owe group members', b.EVENT_PAYABLE],
+            [HandCoins, 'Loans owed to you', b.LOAN_RECEIVABLE],
+            [HandCoins, 'Loans you owe', b.LOAN_PAYABLE],
+          ] as const
+        ).map(([Icon, name, value]) => (
+          <div key={name}>
+            <Icon size={17} />
+            {name}
+            <strong>{money(value)}</strong>
+          </div>
+        ))}
+      </div>
       <p>Funds are already included in your bank and cash balances.</p>
     </section>
   )
@@ -191,11 +255,13 @@ function Recent({ user }: { user: string }) {
         <p>No transactions yet.</p>
       ) : (
         q.data.items.map((e) => (
-          <div className="between line" key={e.id}>
+          <div className="between line activity" key={e.id}>
+            <MovementIcon kind={e.kind} />
             <div>
               {e.description}
               <p>
-                {e.effectiveDate} · {e.kind.replaceAll('_', ' ')}{' '}
+                {label(e.effectiveDate, 'DAY')} ·{' '}
+                {e.kind.toLowerCase().replaceAll('_', ' ')}{' '}
                 {e.reversedBy && '· Reversed'}
               </p>
             </div>
@@ -216,7 +282,6 @@ export default function Reports({ user, data, overview, open }: Props) {
     <div className="reports">
       <header>
         <div>
-          <small>MY WORKSPACE</small>
           <h1>{overview ? 'Dashboard' : 'Reports'}</h1>
         </div>
         {overview ? (
@@ -258,7 +323,7 @@ export default function Reports({ user, data, overview, open }: Props) {
       </header>
       {overview && (
         <div className="balance">
-          <Landscape />
+          <BanknoteArt />
           Total balance · INR
           <div className="total">{money(data.totalBalance)}</div>
           <Link to="/accounts">
@@ -275,7 +340,10 @@ export default function Reports({ user, data, overview, open }: Props) {
       ) : (
         <>
           <div className="between period-heading">
-            <h2>{label(report.selected.from, period)}</h2>
+            <h2>
+              <CalendarDays size={17} />
+              {label(report.selected.from, period)}
+            </h2>
             {overview ? (
               <Link to="/reports">
                 Full report <ArrowRight size={16} />
@@ -289,9 +357,17 @@ export default function Reports({ user, data, overview, open }: Props) {
           <div className="stats">
             {metrics.map(([key, title, Icon]) => (
               <section key={key}>
-                <Icon size={18} />
+                <i className={key}>
+                  <Icon size={18} />
+                </i>
                 {title}
                 <strong>{money(report.selected.flow[key])}</strong>
+                {overview && (
+                  <p>
+                    {label(report.previous.from, period)} ·{' '}
+                    {money(report.previous.flow[key])}
+                  </p>
+                )}
               </section>
             ))}
           </div>

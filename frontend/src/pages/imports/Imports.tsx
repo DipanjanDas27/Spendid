@@ -212,7 +212,7 @@ export function Imports(props: Props) {
                       {d.batch.rowCount} rows · {d.batch.flaggedCount} flagged
                     </p>
                     {d.records.map((r) => (
-                      <section key={r.id}>
+                      <section className="statement-row" key={r.id}>
                         <button
                           className="link"
                           aria-expanded={row === r.id}
@@ -222,9 +222,14 @@ export function Imports(props: Props) {
                           {r.normalized.description || 'Missing description'} ·{' '}
                           {r.normalized.amount && money(r.normalized.amount)}
                         </button>
-                        <p>
-                          {r.normalized.date} · {r.normalized.direction} ·{' '}
-                          {r.status.replaceAll('_', ' ')}
+                        <p className={'badge ' + r.status}>
+                          {r.normalized.date} ·{' '}
+                          {r.normalized.direction === 'CREDIT'
+                            ? 'Money in'
+                            : r.normalized.direction === 'DEBIT'
+                              ? 'Money out'
+                              : 'Check direction'}{' '}
+                          · {r.status.replaceAll('_', ' ')}
                         </p>
                         {row === r.id && (
                           <>

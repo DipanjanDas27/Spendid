@@ -1,3 +1,4 @@
+import { AmountTrack } from '../../components/ui/AmountTrack'
 import { useState } from 'react'
 import {
   Action,
@@ -24,7 +25,7 @@ type Balances = {
   debts: { debtorId: string; creditorId: string; amount: string }[]
 }
 type Summary = {
-  totals: { outstanding: string; settled: string }
+  totals: { owed: string; outstanding: string; settled: string }
   expenses: {
     expenseId: string
     description: string
@@ -237,6 +238,7 @@ function Group({ user, data, event }: Props & { event: Event }) {
           <>
             <section>
               <h2>Still owed · {money(s.totals.outstanding)}</h2>
+              <AmountTrack value={s.totals.settled} limit={s.totals.owed} />
               <p>Already paid back {money(s.totals.settled)}</p>
               {s.expenses.map((b) => (
                 <p key={b.expenseId}>

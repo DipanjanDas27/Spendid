@@ -1,10 +1,6 @@
 import { useSearchParams } from 'react-router-dom'
-import {
-  ArrowDownLeft,
-  ArrowUpRight,
-  ArrowLeftRight,
-  ChevronRight,
-} from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
+import { MovementIcon } from '../../components/ui/MovementIcon'
 import { money } from '../../lib/format'
 import { api } from '../../services/api'
 import type { Editor } from '../../services/commands'
@@ -65,12 +61,6 @@ export function History({ data, user, open }: Props) {
           <p className="empty">No transactions found</p>
         ) : (
           query.currentData.items.map((entry) => {
-            const Icon =
-              entry.kind === 'INCOME' || entry.kind === 'REFUND'
-                ? ArrowDownLeft
-                : entry.kind === 'EXPENSE'
-                  ? ArrowUpRight
-                  : ArrowLeftRight
             const editable =
               ['EXPENSE', 'INCOME', 'REFUND', 'TRANSFER', 'OPENING'].includes(
                 entry.kind,
@@ -78,13 +68,12 @@ export function History({ data, user, open }: Props) {
             return (
               <details key={entry.id}>
                 <summary className="row">
-                  <i>
-                    <Icon size={21} />
-                  </i>
+                  <MovementIcon kind={entry.kind} />
                   <div className="grow">
                     <b>{entry.description}</b>
                     <p>
-                      {entry.effectiveDate} · {entry.kind.replaceAll('_', ' ')}{' '}
+                      {entry.effectiveDate} ·{' '}
+                      {entry.kind.toLowerCase().replaceAll('_', ' ')}{' '}
                       {entry.reversedBy && '· Reversed'}
                     </p>
                   </div>

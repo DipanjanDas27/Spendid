@@ -1,6 +1,13 @@
 import { lazy, Suspense, useState } from 'react'
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom'
-import { LayoutDashboard, ChartColumn, LogOut, Plus } from 'lucide-react'
+import {
+  Menu,
+  X,
+  LayoutDashboard,
+  ChartColumn,
+  LogOut,
+  Plus,
+} from 'lucide-react'
 import { pages, features } from './navigation'
 import { Brand } from '../components/ui/Brand'
 import { api } from '../services/api'
@@ -18,16 +25,35 @@ export function Shell({
 }) {
   const { data, error, refetch } = api.useWorkspaceQuery(user)
   const [editor, open] = useState<Editor | null>(null)
+  const [expanded, toggle] = useState(false)
   const keys = Object.keys(pages) as (keyof typeof pages)[]
   return (
     <div className="shell">
-      <aside>
+      <aside className={expanded ? 'expanded' : ''}>
         <Brand />
-        <nav aria-label="Workspace">
+        <button
+          className="menu"
+          aria-controls="workspace"
+          aria-expanded={expanded}
+          onClick={() => toggle(!expanded)}
+        >
+          {expanded ? <X size={19} /> : <Menu size={19} />} Menu
+        </button>
+        <nav
+          id="workspace"
+          aria-label="Workspace"
+          onClick={() => toggle(false)}
+        >
+          <small>Overview</small>
           <NavLink to="/dashboard">
             <LayoutDashboard size={19} />
             Dashboard
           </NavLink>
+          <NavLink to="/reports">
+            <ChartColumn size={19} />
+            Reports
+          </NavLink>
+          <small>Money</small>
           {keys.map((k) => {
             const [name, Icon] = pages[k]
             return (
@@ -37,18 +63,15 @@ export function Shell({
               </NavLink>
             )
           })}
+          <small>Manage</small>
           {features.map(([path, label, Icon]) => (
             <NavLink key={path} to={'/' + path}>
               <Icon size={19} />
               {label}
             </NavLink>
           ))}
-          <NavLink to="/reports">
-            <ChartColumn size={19} />
-            Reports
-          </NavLink>
         </nav>
-        <button onClick={signOut}>
+        <button className="logout" onClick={signOut}>
           <LogOut size={18} />
           Sign out
         </button>
@@ -99,7 +122,6 @@ export function Shell({
                     <>
                       <header>
                         <div>
-                          <small>MY WORKSPACE</small>
                           <h1>{name}</h1>
                         </div>
                         <button

@@ -1,64 +1,75 @@
 .reports {
   overflow-wrap: anywhere;
-  font-variant-numeric: tabular-nums;
 }
-.reports .total {
-  font-size: clamp(30px, 4vw, 48px);
-  font-weight: 800;
-  letter-spacing: -0.04em;
-  margin: 6px 0 18px;
-  max-width: 66%;
-}
-.reports .between,
+.between,
 .period-controls {
   display: flex;
   gap: 12px;
   align-items: center;
   justify-content: space-between;
 }
-.reports .period-heading {
-  margin: 26px 0 14px;
+.period-heading {
+  margin: 25px 0 14px;
 }
 .reports h2 {
   margin: 0;
+}
+.period-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.period-heading svg {
+  color: var(--green);
+}
+.period-heading a,
+.panel a {
+  font-size: 13px;
+  color: var(--green);
+}
+.reports a:hover {
+  text-decoration: underline;
 }
 .reports .stats {
   margin: 0;
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.reports .stats svg {
-  vertical-align: middle;
-  margin-right: 7px;
-  color: #11664e;
+.reports .stats section {
+  position: relative;
 }
-.reports .stats section:nth-child(2) svg {
-  color: #aa4e24;
+.stats i {
+  float: right;
+  width: 35px;
+  height: 35px;
+}
+.reports .stats p {
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 500;
 }
 .report-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
   gap: 18px;
   margin: 18px 0;
-  align-items: start;
 }
-.reports .panel {
+.panel {
   padding: 23px;
 }
 .panel p {
-  font-size: 13px;
+  font-size: 12px;
   margin-top: 10px;
-  color: #50685e;
 }
 .panel select {
   width: auto;
-  font-size: 13px;
+  font-size: 12px;
+  min-height: 32px;
+  padding: 6px 9px;
 }
-.panel a {
-  color: #156049;
-  font-size: 14px;
-}
-.panel a:hover {
-  text-decoration: underline;
+.panel > h2,
+.panel > .between:first-child {
+  min-height: 34px;
+  margin-bottom: 5px;
 }
 .line,
 .comparison,
@@ -67,28 +78,36 @@
   border-bottom: 1px solid var(--edge);
 }
 .line p {
-  margin: 2px 0 0;
+  margin: 3px 0 0;
+  font-weight: 500;
 }
 .line:last-child {
   border: 0;
   padding-bottom: 0;
 }
+.activity > div {
+  flex: 1;
+  font-weight: 680;
+}
+.activity > strong {
+  max-width: 42%;
+}
 .bar {
-  height: 9px;
-  background: #eff3ef;
+  height: 8px;
+  background: #eff3f2;
   border-radius: 8px;
-  margin-top: 6px;
+  margin-top: 7px;
 }
 .bar div {
   height: 100%;
-  background: #187157;
+  background: #087f64;
   border-radius: 8px;
 }
 .bar .prior {
-  background: #758597;
+  background: #a6aec7;
 }
 .bar .negative {
-  background: #b55632;
+  background: #bf633e;
 }
 .comparison .between {
   margin-top: 10px;
@@ -98,12 +117,12 @@
   width: 100%;
   table-layout: fixed;
   border-collapse: collapse;
-  margin-top: 14px;
+  margin-top: 18px;
 }
 .panel td,
 .panel th {
   text-align: right;
-  padding: 12px 0;
+  padding: 14px 0;
   border-top: 1px solid var(--edge);
 }
 .panel th:first-child {
@@ -111,37 +130,159 @@
   width: 42%;
 }
 .panel tbody th {
-  font-weight: 500;
+  font-weight: 540;
 }
-@media (max-width: 900px) {
-  .reports header {
-    flex-wrap: wrap;
-  }
+.panel tbody tr:hover {
+  background: #f5faf7;
+}
+.ring {
+  width: 180px;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  margin: 20px auto;
+}
+.ring > div {
+  background: white;
+  width: 76%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 3px;
+  text-align: center;
+}
+.ring b {
+  font-size: 20px;
+  letter-spacing: -0.04em;
+  max-width: 94%;
+}
+.ring span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.dot {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 4px;
+}
+.category-total strong {
+  margin-left: auto;
+}
+.positions {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 0 16px;
+}
+.positions > div {
+  padding: 16px 0;
+  border-top: 1px solid var(--edge);
+  font-size: 13px;
+  color: var(--muted);
+}
+.positions svg {
+  vertical-align: middle;
+  margin-right: 8px;
+}
+.positions strong {
+  display: block;
+  font-size: 19px;
+  color: #172e28;
+  margin-top: 6px;
+  letter-spacing: -0.025em;
+}
+@media (max-width: 1000px) {
   .report-grid {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: 1fr;
   }
+  .reports .stats section {
+    padding: 15px;
+  }
+  .stats i {
+    float: none;
+    display: inline-grid;
+    vertical-align: middle;
+    margin-right: 6px;
+    width: 27px;
+    height: 27px;
+  }
+}
+@media (max-width: 670px) {
   .reports .panel {
     padding: 16px;
   }
   .reports .stats {
     grid-template-columns: 1fr;
+    gap: 0;
+    border-radius: 15px;
+    background: white;
+    border: 1px solid var(--edge);
+    padding: 0 15px;
   }
   .reports .stats section {
-    display: flex;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
     align-items: center;
-    gap: 5px;
-    font-size: 14px;
-    padding: 14px;
+    gap: 2px 6px;
+    padding: 12px 0;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .reports .stats section + section {
+    border-top: 1px solid var(--edge);
+  }
+  .stats i {
+    display: grid;
+    grid-row: 1/3;
+    width: 34px;
+    height: 34px;
   }
   .reports .stats strong {
-    margin: 0 0 0 auto;
+    grid-column: 3;
+    grid-row: 1/3;
+    margin: 0;
+    font-size: 17px;
+    max-width: 35vw;
     text-align: right;
-    max-width: 55%;
   }
-  .reports .period-heading {
-    flex-wrap: wrap;
+  .reports .stats p {
+    grid-column: 2;
+    margin: 0;
+    font-size: 11px;
+  }
+
+  .positions strong {
+    font-size: 17px;
   }
   .panel table {
+    font-size: 12px;
+  }
+  .period-controls {
+    width: 100%;
+  }
+  .period-controls label {
+    flex: 1;
+  }
+  .activity {
+    gap: 9px;
     font-size: 13px;
+  }
+}
+@media (min-width: 1001px) {
+  .positions > div {
+    grid-column: span 3;
+  }
+  .positions > div:nth-child(-n + 3) {
+    grid-column: span 4;
+  }
+}
+@media (max-width: 1000px) {
+  .positions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
