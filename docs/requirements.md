@@ -27,9 +27,9 @@ The [first-release decisions](architecture-decisions.md#2-first-release-decision
 - Docker Compose for local PostgreSQL development.
 - REST/JSON API.
 - Modular monolith backend.
-- External LLM API may be integrated in a later phase.
+- Optional external AI follows ADR-027.
 
-The present requirements document focuses on financial and data requirements. UI design and AI behaviour are intentionally deferred.
+The present requirements document focuses on financial and data requirements.
 
 ## 3. Core product principles
 
@@ -219,7 +219,8 @@ Requirements:
 - Amount/date equality alone must not be treated as proof of duplication.
 - Duplicate matches must be reviewable.
 - Do not create a second transaction when a user manually entered the same movement and later imports the statement.
-- AI categorization is deferred; when introduced, suggestions must not modify posted accounting records without an authorized confirmation workflow.
+- AI can suggest an active income or expense category for a draft. Only the description and applicable category names may be shared after preview and confirmation. The user must apply and save separately.
+- Monthly AI highlights require explicit approval of the displayed totals. All figures come from Spendid. AI cannot post transactions or change records.
 
 ### 4.7 Reporting
 
@@ -290,7 +291,7 @@ The requirements are satisfied only when the design demonstrates that:
 ## 8. Out of scope for this phase
 
 - UI/UX design and detailed React screens.
-- AI assistant, LLM prompts and AI-generated insights.
+- Autonomous AI changes to financial records.
 - Automatic statement parsing implementation.
 - Direct bank connectivity and payment initiation.
 - Microservices.

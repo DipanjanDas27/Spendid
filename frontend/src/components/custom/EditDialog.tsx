@@ -1,3 +1,4 @@
+import { Assistant } from './Assistant'
 import { useEffect, useRef } from 'react'
 import { useForm, useFieldArray, useWatch } from 'react-hook-form'
 import { X, Trash2 } from 'lucide-react'
@@ -39,6 +40,7 @@ export function EditDialog({
     }))
   const {
     register,
+    setValue,
     control,
     handleSubmit,
     formState: { isSubmitting },
@@ -70,6 +72,7 @@ export function EditDialog({
       splits: splits.length ? splits : [{ category: '', amount: '' }],
     },
   })
+  const description = useWatch({ control, name: 'description' })
   const kind = useWatch({ control, name: 'kind' })
   const { fields, append, remove } = useFieldArray({ control, name: 'splits' })
   const [save, state] = api.useSaveMutation()
@@ -242,6 +245,19 @@ export function EditDialog({
                         </select>
                       </label>
                     )}
+                    {fields.length === 1 &&
+                      (kind === 'EXPENSE' || kind === 'INCOME') &&
+                      description?.trim() && (
+                        <Assistant
+                          user={user}
+                          task={{ kind, description }}
+                          apply={(id) =>
+                            setValue('splits.0.category', id, {
+                              shouldDirty: true,
+                            })
+                          }
+                        />
+                      )}
                     {fields.map((f, i) => (
                       <div key={f.id} className="pair">
                         <label>

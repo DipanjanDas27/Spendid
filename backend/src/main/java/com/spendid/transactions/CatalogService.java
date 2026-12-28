@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.UUID;
 
 import com.spendid.identity.api.CurrentOwner;
+import com.spendid.transactions.api.CategoryChoices;
+import com.spendid.transactions.api.ManualPosting;
 import com.spendid.operations.api.CommandLog;
 import com.spendid.operations.api.CommandLog.Operation;
 import com.spendid.operations.api.CommandLog.Result;
@@ -22,7 +24,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @Transactional
-class CatalogService {
+class CatalogService implements CategoryChoices {
 	private final CurrentOwner owner;
 	private final JdbcTemplate db;
 	private final CommandLog commands;
@@ -39,6 +41,14 @@ class CatalogService {
 				select id,name,kind,parent_id,is_active from categories where user_id=? order by kind,name,id
 				""", (rs, row) -> new Category(rs.getObject(1, UUID.class), rs.getString(2),
 				Kind.valueOf(rs.getString(3)), rs.getObject(4, UUID.class), rs.getBoolean(5)), owner.requireId());
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public List<Choice> active(ManualPosting.Kind kind) {
+		return db.query("""
+				select id,name from categories where user_id=? and kind=? and is_active order by name,id
+				""", (rs,i) -> new Choice(rs.getObject(1,UUID.class),rs.getString(2)),owner.requireId(),kind.name());
 	}
 
 	public Result createCategory(UUID key, NewCategory body) {

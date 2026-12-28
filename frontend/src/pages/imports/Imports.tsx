@@ -1,3 +1,5 @@
+import { useFormContext } from 'react-hook-form'
+import { Assistant } from '../../components/custom/Assistant'
 import { useState } from 'react'
 import {
   Action,
@@ -279,6 +281,25 @@ export function Imports(props: Props) {
     </div>
   )
 }
+function ImportAssistant({
+  user,
+  kind,
+  description,
+}: {
+  user: string
+  kind: string
+  description: string
+}) {
+  const { setValue } = useFormContext<Values>()
+  return (
+    <Assistant
+      user={user}
+      task={{ kind, description }}
+      apply={(id) => setValue('categoryId', id, { shouldDirty: true })}
+    />
+  )
+}
+
 function Decision({
   user,
   data,
@@ -450,6 +471,14 @@ function Decision({
                   )}
                 />
               )}
+              {['INCOME', 'EXPENSE'].includes(v.action) &&
+                n.description?.trim() && (
+                  <ImportAssistant
+                    user={user}
+                    kind={v.action}
+                    description={n.description}
+                  />
+                )}
               {candidates &&
                 ['INCOME', 'EXPENSE', 'TRANSFER'].includes(v.action) && (
                   <Field

@@ -250,3 +250,9 @@ Before business implementation:
 ### ADR-026 — Frontend data and navigation
 
 Use Redux Toolkit Query for shared API data and cache invalidation, React Hook Form for local form state, Axios for same-origin requests and React Router DOM for navigation. Keep authentication cookies under server control. Use the backend's INR decimal strings for amounts and totals. Reuse the same command key when retrying an unchanged submission.
+
+## ADR-027 — Review each AI request before sharing (accepted)
+
+The owner chose a preview before every send. Category help may share the description and relevant category names only. Monthly insights may share monthly totals only. No account identifiers, transaction lists, statement rows or personal profiles are added. Free text can contain private details, so the user can cancel. Rebuild the preview from owner-scoped data on confirmation and reject changes. The model may select a category or highlight a comparison. Spendid supplies the numbers and wording. Applying a suggestion changes a draft only. The existing save or import confirmation remains mandatory.
+
+Start with OpenAI, disabled until the backend has a key. Allow an operator to replace the model and compatible HTTPS endpoint. Show the destination and model in the preview. No AI result is stored as a financial record.

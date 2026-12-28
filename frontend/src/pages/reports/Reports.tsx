@@ -1,3 +1,4 @@
+import { Assistant } from '../../components/custom/Assistant'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -339,6 +340,13 @@ export default function Reports({ user, data, overview, open }: Props) {
         <p role="status">Loading report…</p>
       ) : (
         <>
+          {period === 'MONTH' && (
+            <Assistant
+              key={JSON.stringify([report.selected.flow, report.previous.flow])}
+              user={user}
+              task={{ month: report.selected.from.slice(0, 7) }}
+            />
+          )}
           <div className="between period-heading">
             <h2>
               <CalendarDays size={17} />

@@ -1,8 +1,8 @@
 # Spendid — Development Progress
 
-**Last updated:** 2026-12-27<br>
-**Current phase:** Phase 10 complete. Next is Phase 11, AI-assisted classification and insights. Live Google consent and callback deferred until project completion.<br>
-**Current working preference:** Focus on backend work. Leave frontend changes and testing for the later UI phase. Run checks affected by the current change and expand coverage when shared behavior changes.
+**Last updated:** 2026-12-28<br>
+**Current phase:** Phase 11 implemented with a local mock provider. Live AI verification pending. Live Google consent and callback deferred until project completion.<br>
+**Current working preference:** Run checks affected by the current change and expand coverage when shared behavior changes.
 **Priority:** Complete the application efficiently. Learning sessions are deferred.  
 **Baseline inspected:** `main` at `f01577110a07eccf02306825eb47e538d075cfdb` (before this documentation consolidation).
 
@@ -64,14 +64,14 @@ Flyway applies pending versions at application startup. The integration suite ru
 | 10.5 | Virtual funds and budgets | Implemented. Verified allocation, unchanged cash, budget changes and spending alert. |
 | 10.6 | Statement imports | Implemented. Verified CSV mapping, linking, confirmation, repeated upload and account comparison. Excel upload verified in Chrome. |
 | 10.7 | Dashboards, reports and final UI verification | Verified dashboard, comparisons, category drill-down, navigation and Excel staging in Chrome. |
-| 11 | External LLM-assisted classification and insights | Pending; authorized confirmation and privacy boundaries enforced |
+| 11 | External LLM-assisted classification and insights | [Implemented](phase-11-assistant.md) with preview and explicit confirmation. Live provider pending |
 | 12 | Production readiness and deployment | Pending; operational, security and regression checks; deployment plan |
 
 Build in small increments and adjust sequencing when justified. Test and secure each phase as it is implemented. Do not defer all testing until phase 12. The scope is the full approved product, not just the current checkpoint.
 
 ## 4. Decisions and remaining work
 
-[ADR-001 through ADR-026](architecture-decisions.md) are accepted. Deferred cases remain future scope. Follow the [posting matrix](phase-2-ledger-review.md) for service-level validation and the migration scripts for database constraints. See [Google sign-in](../README.md#10-google-sign-in-and-jwt-authentication) for live verification. The first account provisions the chart. Phase 5 implements transaction services, application-side validation, retry responses and linked refunds. Test authorization using distinct authenticated users before exposing financial endpoints.
+[ADR-001 through ADR-027](architecture-decisions.md) are accepted. Deferred cases remain future scope. Follow the [posting matrix](phase-2-ledger-review.md) for service-level validation and the migration scripts for database constraints. See [Google sign-in](../README.md#10-google-sign-in-and-jwt-authentication) for live verification. The first account provisions the chart. Phase 5 implements transaction services, application-side validation, retry responses and linked refunds. Test authorization using distinct authenticated users before exposing financial endpoints.
 
 ## 5. Handover log
 
@@ -142,6 +142,8 @@ Build in small increments and adjust sequencing when justified. Test and secure 
 - 2026-12-27: Reorganized the [frontend source layout](../frontend/README.md) after 26cccc3 and updated the LiveUiTests path. Lint, production build, nine frontend tests and the Spring/PostgreSQL workspace test passed. Phase 10.7 remains next.
 
 - 2026-12-27: Phase 10 complete after 26cccc3. [Dashboard and reports](phase-10-workspace.md) and the frontend folder reorganization ship together. Five focused App and Reports tests, build, lint and LiveUiTests passed. Chrome verified ten signed-in routes at 360 and 1280 pixels, automated accessibility checks, keyboard navigation to Reports, comparisons against server data, category filtering and XLSX upload without changing balances. Live Google consent, other browsers and the persistent database were outside this run. Next is Phase 11.
+
+- 2026-12-28: Phase 11 on main after fab1591. [AI assistance](phase-11-assistant.md) for drafts, statement review and monthly comparisons follows ADR-027. Two PostgreSQL API tests with a loopback provider, three boundary checks, eight focused frontend tests, lint and production build passed. Next verify a live request with synthetic data after private key setup and review usage controls for Phase 12.
 
 ## 6. Update format for later sessions
 

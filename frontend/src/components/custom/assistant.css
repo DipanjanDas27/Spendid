@@ -1,0 +1,48 @@
+.assistant {
+  grid-column: 1 / -1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  color: var(--deep);
+}
+.assistant:has(.assistant-actions) {
+  background: #f3fbf7;
+  padding: 16px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: auto;
+}
+.assistant-actions,
+.assistant ul {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+}
+.assistant li {
+  background: var(--mint);
+  padding: 4px 10px;
+  border-radius: 8px;
+  list-style: none;
+}
+.assistant bdi {
+  white-space: pre-wrap;
+}
+.assistant table {
+  min-width: 0;
+  width: auto;
+}
+.assistant th,
+.assistant td {
+  text-align: right;
+  padding: 6px;
+  white-space: normal;
+}
+.assistant th:first-child {
+  text-align: left;
+}
