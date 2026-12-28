@@ -27,7 +27,7 @@ The [first-release decisions](architecture-decisions.md#2-first-release-decision
 - Docker Compose for local PostgreSQL development.
 - REST/JSON API.
 - Modular monolith backend.
-- Optional external AI follows ADR-027.
+- Optional AI defaults to local Ollama. External calls require explicit configuration under ADR-027.
 
 The present requirements document focuses on financial and data requirements.
 

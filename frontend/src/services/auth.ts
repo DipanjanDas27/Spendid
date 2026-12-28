@@ -56,6 +56,7 @@ export async function request<T>(
       await http.request<T>({
         url,
         method: write?.method ?? 'get',
+        timeout: url.startsWith('assistant/') ? 95000 : 20000,
         data: write?.body,
         headers:
           write && session

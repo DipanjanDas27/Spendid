@@ -76,7 +76,10 @@ function RequestPanel({ user, task, apply }: Props) {
       setReply(await ask(user, task, approved))
     } catch {
       setReply({
-        message: 'AI couldn’t finish. Review a fresh preview to try again.',
+        message:
+          approved?.destination === 'Ollama on this computer'
+            ? 'Check that Ollama is running and the model is installed, then review a fresh preview.'
+            : 'AI couldn’t finish. Review a fresh preview to try again.',
       })
     } finally {
       setBusy(false)

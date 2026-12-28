@@ -36,7 +36,7 @@ Read the documents together. The requirements define what the system must do; th
 - Local database development: Docker Compose.
 - Architecture: modular monolith.
 - API style: REST/JSON.
-- [Optional AI assistance](docs/phase-11-assistant.md) suggests categories and highlights monthly changes after a preview. Disabled by default.
+- [Optional AI assistance](docs/phase-11-assistant.md) suggests categories and highlights monthly changes after a preview. Runs locally with Ollama by default.
 
 The application tracks financial information. It does not directly connect to banks, initiate payments, or execute financial transactions.
 

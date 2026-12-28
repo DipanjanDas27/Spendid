@@ -35,6 +35,7 @@ class AssistantApiTests extends AuthenticatedApiTest {
 			}
 		});
 		server.start();
+		registry.add("SPENDID_AI_PROVIDER", () -> "OPENAI");
 		registry.add("SPENDID_AI_URL", () -> "http://127.0.0.1:" + server.getAddress().getPort() + "/");
 		registry.add("SPENDID_AI_KEY", () -> "fake-test-key");
 	}
@@ -90,17 +91,19 @@ class AssistantApiTests extends AuthenticatedApiTest {
 	void monthlyFiguresAreOwnerScopedAndOnlyTheServerWritesTheHighlight() throws Exception {
 		var bank = create(alice,"accounts",randomUUID(),LoanApiTests.BANK);
 		var month = Map.of("month","2025-02");
-		var stale = post("insights",month,200).path("preview");
+		var unchanged = post("insights",month,200);
+		assertThat(unchanged.path("message").asString()).contains("Nothing was sent");
 		create(alice,"transactions",randomUUID(),"""
 				{"kind":"EXPENSE","accountId":"%s","amount":"20.51","currency":"INR","effectiveDate":"2025-01-31",
 				"description":"Private","splits":[{"amount":"20.51"}]}
 				""".formatted(bank));
-		post("insights",Map.of("month","2025-02","approved",stale),409);
 		var preview = post("insights",month,200).path("preview");
+		post("insights",Map.of("month","2025-03","approved",preview),409);
 		assertThat(call(bob,"assistant/insights","POST",randomUUID(),mapper.writeValueAsString(month),200)
-				.path("preview")).isEqualTo(stale);
+				).isEqualTo(unchanged);
 		assertThat(calls).isEmpty();
-		answer = "2";
+		assertThat(preview.at("/data/totalsINR").size()).isEqualTo(2);
+		answer = "1";
 		int before = count("journal_entries");
 		var reply = post("insights",Map.of("month","2025-02","approved",preview),200);
 		assertThat(reply.path("message").asString()).contains("fell by INR 20.51");

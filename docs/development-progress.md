@@ -1,7 +1,7 @@
 # Spendid — Development Progress
 
 **Last updated:** 2026-12-28<br>
-**Current phase:** Phase 11 implemented with a local mock provider. Live AI verification pending. Live Google consent and callback deferred until project completion.<br>
+**Current phase:** Phase 11 verified with local Ollama. Next is Phase 12. Live Google consent and callback deferred until project completion.<br>
 **Current working preference:** Run checks affected by the current change and expand coverage when shared behavior changes.
 **Priority:** Complete the application efficiently. Learning sessions are deferred.  
 **Baseline inspected:** `main` at `f01577110a07eccf02306825eb47e538d075cfdb` (before this documentation consolidation).
@@ -64,7 +64,7 @@ Flyway applies pending versions at application startup. The integration suite ru
 | 10.5 | Virtual funds and budgets | Implemented. Verified allocation, unchanged cash, budget changes and spending alert. |
 | 10.6 | Statement imports | Implemented. Verified CSV mapping, linking, confirmation, repeated upload and account comparison. Excel upload verified in Chrome. |
 | 10.7 | Dashboards, reports and final UI verification | Verified dashboard, comparisons, category drill-down, navigation and Excel staging in Chrome. |
-| 11 | External LLM-assisted classification and insights | [Implemented](phase-11-assistant.md) with preview and explicit confirmation. Live provider pending |
+| 11 | External LLM-assisted classification and insights | [Implemented](phase-11-assistant.md) with preview and explicit confirmation. Local Qwen3 verified in Chrome |
 | 12 | Production readiness and deployment | Pending; operational, security and regression checks; deployment plan |
 
 Build in small increments and adjust sequencing when justified. Test and secure each phase as it is implemented. Do not defer all testing until phase 12. The scope is the full approved product, not just the current checkpoint.
@@ -144,6 +144,8 @@ Build in small increments and adjust sequencing when justified. Test and secure 
 - 2026-12-27: Phase 10 complete after 26cccc3. [Dashboard and reports](phase-10-workspace.md) and the frontend folder reorganization ship together. Five focused App and Reports tests, build, lint and LiveUiTests passed. Chrome verified ten signed-in routes at 360 and 1280 pixels, automated accessibility checks, keyboard navigation to Reports, comparisons against server data, category filtering and XLSX upload without changing balances. Live Google consent, other browsers and the persistent database were outside this run. Next is Phase 11.
 
 - 2026-12-28: Phase 11 on main after fab1591. [AI assistance](phase-11-assistant.md) for drafts, statement review and monthly comparisons follows ADR-027. Two PostgreSQL API tests with a loopback provider, three boundary checks, eight focused frontend tests, lint and production build passed. Next verify a live request with synthetic data after private key setup and review usage controls for Phase 12.
+
+- 2026-12-28: After a53ac9a on main, Ollama became the default under ADR-027. Verified Qwen3 4B in Chrome with an authenticated test user and disposable PostgreSQL. Preview cancellation, applying a grocery suggestion, one explicit save and the correct monthly change passed. Two assistant API tests, three frontend assistant tests, focused lint and production build passed. OpenAI remains optional and mock-tested only. Next address Phase 12 readiness and live Google consent.
 
 ## 6. Update format for later sessions
 

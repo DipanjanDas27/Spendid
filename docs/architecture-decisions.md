@@ -256,3 +256,7 @@ Use Redux Toolkit Query for shared API data and cache invalidation, React Hook F
 The owner chose a preview before every send. Category help may share the description and relevant category names only. Monthly insights may share monthly totals only. No account identifiers, transaction lists, statement rows or personal profiles are added. Free text can contain private details, so the user can cancel. Rebuild the preview from owner-scoped data on confirmation and reject changes. The model may select a category or highlight a comparison. Spendid supplies the numbers and wording. Applying a suggestion changes a draft only. The existing save or import confirmation remains mandatory.
 
 Start with OpenAI, disabled until the backend has a key. Allow an operator to replace the model and compatible HTTPS endpoint. Show the destination and model in the preview. No AI result is stored as a financial record.
+
+### ADR-027 update — Local inference (2026-12-28)
+
+The owner chose Ollama locally with OpenAI available later. Default to loopback Ollama with a local model, no API credentials and no automatic fallback. Use the same approval and response validation for both. Require an explicit provider change to enable external calls.

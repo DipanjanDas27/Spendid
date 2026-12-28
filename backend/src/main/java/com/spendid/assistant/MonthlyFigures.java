@@ -37,7 +37,8 @@ class MonthlyFigures {
 				new Comparison("Income", a.income(), b.income()),
 				new Comparison("Spending after refunds", a.expenses(), b.expenses()),
 				new Comparison("Net cash flow", a.netCashFlow(), b.netCashFlow()),
-				new Comparison("Refunds", a.refunds(), b.refunds())));
+				new Comparison("Refunds", a.refunds(), b.refunds()))
+				.stream().filter(row -> !row.previous().equals(row.selected())).toList());
 	}
 
 	private TransactionQueries.CashFlow flow(YearMonth month) {

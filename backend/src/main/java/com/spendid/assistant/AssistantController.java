@@ -55,17 +55,21 @@ class AssistantController {
 		var month = request.month();
 		if (month.getYear() < 2 || month.getYear() > 9998) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
 		var data = figures.compare(month);
+		if (data.totalsINR().isEmpty() && request.approved() == null) {
+			return message("No monthly totals changed. Nothing was sent to AI.");
+		}
 		var preview = new Preview(model.destination(), model.name(), data);
 		if (request.approved() == null) return review(preview);
 		verify(preview, request.approved());
 		var totals = data.totalsINR();
-		int index = model.choose("Pick the most noteworthy monthly change from totalsINR. Prefer changed values.",
+		if (totals.isEmpty()) throw new ResponseStatusException(HttpStatus.CONFLICT);
+		int index = model.choose("Pick the most noteworthy monthly change from totalsINR.",
 				data, totals.size());
 		return message(index == 0 ? "No clear change to highlight." : totals.get(index - 1).highlight());
 	}
 
 	private Reply review(Preview preview) {
-		return model.enabled() ? new Reply(preview, null, null) : message("AI is off. Set up the backend AI key first.");
+		return model.enabled() ? new Reply(preview, null, null) : message("AI is off. Check the backend provider settings.");
 	}
 
 	private void verify(Preview preview, JsonNode approved) {
