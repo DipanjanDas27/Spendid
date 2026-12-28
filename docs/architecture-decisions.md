@@ -264,3 +264,9 @@ The owner chose Ollama locally with OpenAI available later. Default to loopback 
 ## ADR-028 — Local release first (accepted 2026-12-28)
 
 The owner selected a local deployment and a guide for future hosting. Use the existing localhost Google callback and a loopback-only release of the React build and Spring application. Keep the separate development servers available. Back up the original PostgreSQL database and verify its upgrade on a restored copy before upgrading it in place. No public hosting or external publication is authorized.
+
+## ADR-029 — Separate cloud services
+
+The owner requested a Vercel frontend, Render backend, Neon PostgreSQL database and hosted AI. This supersedes the local-only deployment scope of ADR-028. Keep the local installation available. Build the cloud backend without frontend resources. Route browser requests and Google callbacks through the frontend origin to preserve host-only cookies. Provision a new database without transferring local financial records.
+
+The owner chose Groq's free tier for hosted inference. Use a dedicated backend key with no fallback to another provider. Keep Ollama as the local default. Confirm the destination, model and minimized request with the user as in ADR-027.

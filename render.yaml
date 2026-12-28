@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: spendid-api
+    runtime: docker
+    plan: free
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /actuator/health
+    numInstances: 1
+    envVars:
+      - key: POSTGRES_HOST
+        sync: false
+      - key: POSTGRES_DB
+        sync: false
+      - key: POSTGRES_USER
+        sync: false
+      - key: POSTGRES_PASSWORD
+        sync: false
+      - key: FRONTEND_HOST
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: SPENDID_JWT_KEY
+        sync: false
+      - key: SPENDID_AI_PROVIDER
+        value: GROQ
+      - key: GROQ_API_KEY
+        sync: false

@@ -31,7 +31,10 @@ class SecurityConfiguration {
 	@Bean
 	SecurityFilterChain security(HttpSecurity http, ObjectProvider<TokenService> services, Environment environment) throws Exception {
 		var csrf = new CookieCsrfTokenRepository();
-		csrf.setCookieCustomizer(cookie -> cookie.sameSite("Lax").httpOnly(true));
+		csrf.setCookieCustomizer(cookie -> {
+			cookie.sameSite("Lax").httpOnly(true);
+			if (environment.matchesProfiles("cloud")) cookie.secure(true);
+		});
 		http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 			.csrf(config -> config.csrfTokenRepository(csrf))
 			.authorizeHttpRequests(auth -> {

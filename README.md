@@ -166,3 +166,7 @@ Setting external_identities.disabled_at suspends the owner and revokes all exist
 ## Local release
 
 See [Phase 12 deployment and recovery](docs/phase-12-deployment.md) for the packaged app, local backups, Chrome checks and future hosting checklist.
+
+## Hosted deployment
+
+See [separate Render and Vercel builds](docs/cloud-deployment.md) for Neon, Google sign-in and Groq configuration.

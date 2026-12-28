@@ -23,7 +23,7 @@ This is the live implementation checkpoint. It is not a replacement for the requ
 | Database migrations | Implemented | Flyway V1 core ledger, V2 posting constraints, V3 identity, V4 login grants, V5 payees and command receipts, V6 manual postings, V7 merchant refunds, V8 shared events, V9 event expenses, V10 settlements, V11 loan movements, V12 loan schedules, V13 funds, V14 category budgets, V15 statement staging and V16 review, tested on disposable PostgreSQL 18 |
 | Services and API | Identity, accounts, catalog, posting, refunds and transaction queries implemented | Open Google sign-in, access and refresh JWTs, revocation and owner resolution. [Account balances, opening postings, categories and payees](phase-4-accounts.md). |
 | Tests | Backend suite | PostgreSQL ledger integrity, rollback, concurrency, architecture and HTTP smoke tests |
-| Deployment | Local release verified | [Runbook](phase-12-deployment.md). Public hosting and CI/CD deferred. |
+| Deployment | Local release verified | [Runbook](phase-12-deployment.md). Separate cloud builds prepared. Live deployment pending. |
 
 At the initial handover, the owner had reported that Maven was installed and Docker daemon responded on their Ubuntu machine. The takeover used a static repository inspection; at that time no backend startup, frontend build, PostgreSQL health check, migration, or end-to-end connectivity was executed in this handover.
 
@@ -65,13 +65,13 @@ Flyway applies pending versions at application startup. The integration suite ru
 | 10.6 | Statement imports | Implemented. Verified CSV mapping, linking, confirmation, repeated upload and account comparison. Excel upload verified in Chrome. |
 | 10.7 | Dashboards, reports and final UI verification | Verified dashboard, comparisons, category drill-down, navigation and Excel staging in Chrome. |
 | 11 | External LLM-assisted classification and insights | [Implemented](phase-11-assistant.md) with preview and explicit confirmation. Local Qwen3 verified in Chrome |
-| 12 | Production readiness and deployment | Local deployment and recovery rehearsal verified. Public launch deferred by owner. |
+| 12 | Production readiness and deployment | Local deployment and recovery rehearsal verified. Cloud deployment requested under ADR-029. |
 
 Build in small increments and adjust sequencing when justified. Test and secure each phase as it is implemented. Do not defer all testing until phase 12. The scope is the full approved product, not just the current checkpoint.
 
 ## 4. Decisions and remaining work
 
-[ADR-001 through ADR-028](architecture-decisions.md) are accepted. Deferred cases remain future scope. Follow the [posting matrix](phase-2-ledger-review.md) for service-level validation and the migration scripts for database constraints. See [Google sign-in](../README.md#10-google-sign-in-and-jwt-authentication) for live verification. The first account provisions the chart. Phase 5 implements transaction services, application-side validation, retry responses and linked refunds. Test authorization using distinct authenticated users before exposing financial endpoints.
+[ADR-001 through ADR-029](architecture-decisions.md) are accepted. Deferred cases remain future scope. Follow the [posting matrix](phase-2-ledger-review.md) for service-level validation and the migration scripts for database constraints. See [Google sign-in](../README.md#10-google-sign-in-and-jwt-authentication) for live verification. The first account provisions the chart. Phase 5 implements transaction services, application-side validation, retry responses and linked refunds. Test authorization using distinct authenticated users before exposing financial endpoints.
 
 ## 5. Handover log
 
@@ -148,6 +148,8 @@ Build in small increments and adjust sequencing when justified. Test and secure 
 - 2026-12-28: After a53ac9a on main, Ollama became the default under ADR-027. Verified Qwen3 4B in Chrome with an authenticated test user and disposable PostgreSQL. Preview cancellation, applying a grocery suggestion, one explicit save and the correct monthly change passed. Two assistant API tests, three frontend assistant tests, focused lint and production build passed. OpenAI remains optional and mock-tested only. Next address Phase 12 readiness and live Google consent.
 
 - 2026-12-28: Phase 12 after e913186 on main. ADR-028 local-only release built and launched on localhost port 5173. Restored a private V4 backup into a temporary database, rehearsed V5–V16, then upgraded the original with approval. Existing account, user, transaction and journal counts preserved. Chrome release checks passed on both databases. Two targeted Spring tests passed for session logout, CSRF, protected routes and health details. Post-upgrade backup archive list verified. Temporary database removed. Next verify live Google consent, callback and logout with the owner. See [deployment guide](phase-12-deployment.md) for restart, recovery and future hosting tasks.
+
+- 2026-12-28: Following 5e05f4b, prepared [separate cloud services](cloud-deployment.md) under ADR-029. Render Docker build succeeded. Five focused Groq, assistant and cloud API tests passed with synthetic data and disposable PostgreSQL. Vercel routing checks and focused lint passed. Owner will push the commit. Pending live Neon, Render, Vercel, Google callback and Groq verification. No local records copied.
 
 ## 6. Update format for later sessions
 
